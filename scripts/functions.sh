@@ -273,11 +273,9 @@ function install_herdr_app() {
   INFO "Installing herdr-app..."
   # also creates ~/.local/share/applications/herdr-app.desktop and the icon
   curl -fsSL https://releases.herdr.dev/app/install.sh | sh
+}
 
-  # WSLg only builds Start menu entries from /usr/share/applications, not ~/.local/share
-  if grep -qi microsoft /proc/version; then
-    local data="${XDG_DATA_HOME:-$HOME/.local/share}"
-    sudo install -Dm644 "$data/icons/hicolor/scalable/apps/herdr-app.svg" /usr/share/icons/hicolor/scalable/apps/herdr-app.svg
-    sudo install -Dm644 "$data/applications/herdr-app.desktop" /usr/share/applications/herdr-app.desktop
-  fi
+function install_herdr() {
+  INFO "Installing herdr..."
+  curl -fsSL https://herdr.dev/install.sh | sh
 }
