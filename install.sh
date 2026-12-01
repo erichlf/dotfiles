@@ -11,14 +11,6 @@ case "$kernel" in
 *"android"*)
   base_install "phone"
   ;;
-*"azure"* | *"aws"*) # github action
-  export CI=true
-  if [[ $DEV_WORKSPACE != "" ]]; then
-    base_install "devcontainer"
-  else
-    base_install "ubuntu"
-  fi
-  ;;
 *"generic"*)
   if [[ $DEV_WORKSPACE != "" ]]; then
     base_install "devcontainer"
