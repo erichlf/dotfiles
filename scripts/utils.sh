@@ -100,13 +100,21 @@ function add_ppa() {
 }
 
 function apt_update() {
-  sudo apt-get update 1>/dev/null
+  sudo apt-get -o Acquire::Retries=5 update 1>/dev/null
 }
 
 function apt_install() {
-  sudo apt-get install -y "$@"
+  local attempt
+  for attempt in 1 2 3; do
+    if sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y --fix-missing "$@"; then
+      return 0
+    fi
+    echo "apt-get install failed (attempt ${attempt}/3), retrying..." >&2
+    sleep $((attempt * 10))
+    apt_update
+  done
 
-  return 0
+  return 1
 }
 
 function pac_update() {
