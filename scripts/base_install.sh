@@ -9,6 +9,7 @@ function base_install() {
   local file="$DOTFILES_DIR/scripts/configs/$SYSTEM.yml"
   source "$DOTFILES_DIR/scripts/read_yaml.sh"
   source "$DOTFILES_DIR/scripts/utils.sh"
+  source "$DOTFILES_DIR/scripts/functions.sh"
 
   print_details
 
