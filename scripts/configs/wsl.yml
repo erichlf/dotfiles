@@ -58,3 +58,4 @@ functions:
   - install_starship
   - install_lazygit
   - install_opencode
+  - install_gh
