@@ -17,7 +17,8 @@ generic: to use this for your own setup, replace the files under `home/` and
 - **`config/`** — Files destined for `$HOME/.config`, e.g. `config/nvim/` →
   `~/.config/nvim`.
 - **`scripts/configs/`** — One YAML manifest per system, e.g. `ubuntu.yml`.
-- **`scripts/utils.sh`** — Package-manager wrappers and named setup functions.
+- **`scripts/utils.sh`** — Package-manager wrappers and core setup functions.
+- **`scripts/functions.sh`** — Manual install helpers (fonts, tools, etc.) usable from `functions:`.
 - **`scripts/base_install.sh`** — The installer engine that reads a manifest.
 - **`scripts/read_yaml.sh`** — A small YAML list parser (no `yq` required).
 - **`install.sh`** — Entry point: detects the system and picks a manifest.
@@ -127,7 +128,7 @@ These are the core setup functions shipped in `utils.sh`:
 Other helpers you can put in `functions:` include `install_fzf`,
 `install_lazygit`, `install_starship`, `install_docker`, `install_fonts`,
 `install_rust`, `install_nodejs`, `install_wezterm`, `zsh_extras`, and more — see
-the function list in `scripts/utils.sh`.
+the function list in `scripts/functions.sh`.
 
 > `set_default_shell` defaults to the detected `SYSTEM` when called with no
 > arguments.
@@ -139,7 +140,7 @@ the function list in `scripts/utils.sh`.
 - **Dotfiles:** edit or replace files under `home/` and `config/`. Keep the
   `dot-` prefix for files that live directly in `$HOME`.
 - **Packages:** edit the manifests in `scripts/configs/`, or add a new one.
-- **Setup steps:** add functions to `scripts/utils.sh` and list their names in
+- **Setup steps:** add functions to `scripts/functions.sh` and list their names in
   a `functions:` section. Every function must return 0 on success; a non-zero
   return aborts the installer.
 - **Private files:** keep local-only overrides out of Git (add them to
@@ -154,6 +155,7 @@ You can run individual helpers without the full installer:
 ```bash
 export DOTFILES_DIR="$PWD"
 source scripts/utils.sh
+source scripts/functions.sh
 INFO "hello"
 sym_links
 install_starship
@@ -211,7 +213,7 @@ The shipped manifests cover Termux (`phone`), Ubuntu (`ubuntu`/`devcontainer`/
 CI), Arch (`nas`), and WSL (`wsl`). Add your own manifest for anything else.
 
 **Q: macOS?**
-Homebrew helpers (`brew_install`, `install_brew`) are available in `utils.sh`,
+Homebrew helpers (`brew_install` in `utils.sh`, `install_brew` in `functions.sh`) are available,
 but there is no macOS manifest or kernel detection case yet.
 
 ---
