@@ -1,0 +1,44 @@
+# Shares direct (prefix-free) chords with config/herdr-app/keys.json.
+# herdr keybindings mimicking config/wezterm/wezterm.lua (wez-tmux, leader = ctrl+a)
+
+[keys]
+prefix = "ctrl+a"
+detach = "prefix+d"
+
+# workspaces
+new_workspace = ["prefix+shift+n", "alt+n"]
+switch_workspace = "alt+1..9"
+workspace_picker = "prefix+s"
+settings = "prefix+shift+s"
+rename_workspace = ["prefix+$", "shift+f2"]
+previous_workspace = "prefix+("
+next_workspace = "prefix+)"
+
+# tabs
+new_tab = ["prefix+c", "alt+t"]
+close_tab = ["prefix+&", "alt+w"]
+rename_tab = ["prefix+,", "f2"]
+previous_tab = ["prefix+p", "alt+["]
+next_tab = ["prefix+n", "alt+]"]
+switch_tab = ["prefix+1..9", "ctrl+1..9"]
+
+# panes
+split_vertical = ["prefix+%", "ctrl+%"]
+split_horizontal = ["prefix+\"", "ctrl+\""]
+focus_pane_left = ["prefix+left", "alt+h"]
+focus_pane_down = ["prefix+down", "alt+j"]
+focus_pane_up = ["prefix+up", "alt+k"]
+focus_pane_right = ["prefix+right", "alt+l"]
+swap_pane_down = ["prefix+shift+j", "alt+shift+j"]
+swap_pane_up = ["prefix+shift+k", "alt+shift+k"]
+swap_pane_left = ["prefix+{", "alt+shift+h"]
+swap_pane_right = ["prefix+}", "alt+shift+l"]
+resize_pane_left = ["prefix+ctrl+left", "ctrl+alt+left"]
+resize_pane_down = ["prefix+ctrl+down", "ctrl+alt+down"]
+resize_pane_up = ["prefix+ctrl+up", "ctrl+alt+up"]
+resize_pane_right = ["prefix+ctrl+right", "ctrl+alt+right"]
+zoom = ["prefix+z", "alt+z"]
+close_pane = ["prefix+x", "alt+x", "ctrl+shift+x"]
+
+# copy mode
+copy_mode = "prefix+["

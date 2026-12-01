@@ -3,3 +3,9 @@
 .ropeproject
 home/dot-tmux/plugins/*
 config/*/lazy-lock.json
+
+# herdr: only track the config files, not session/runtime state
+config/herdr/*
+!config/herdr/config.toml
+config/herdr-app/*
+!config/herdr-app/keys.json
