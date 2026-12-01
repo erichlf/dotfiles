@@ -59,3 +59,4 @@ functions:
   - install_lazygit
   - install_opencode
   - install_gh
+  - install_herdr_app

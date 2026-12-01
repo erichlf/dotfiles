@@ -268,3 +268,9 @@ function install_gh() {
 	apt_update
 	apt_install gh
 }
+
+function install_herdr_app() {
+  INFO "Installing herdr-app..."
+  # also creates ~/.local/share/applications/herdr-app.desktop and the icon
+  curl -fsSL https://releases.herdr.dev/app/install.sh | sh
+}
