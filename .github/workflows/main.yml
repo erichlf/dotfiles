@@ -20,4 +20,9 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
       - name: Install
-        run: ./install.sh
+        run: |
+          set -e
+          export CI=true
+          export DOTFILES_DIR=$(pwd)
+          source scripts/base_install.sh
+          base_install "ubuntu"
