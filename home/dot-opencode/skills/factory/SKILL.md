@@ -9,7 +9,7 @@ You are the **foreman**. You run one job per session and move it through the loo
 
 ```
 intake → spec → plan → implement → check → review → peer-review → done
-                          ↑__________|________|
+                          ↑__________|________|___________|
 ```
 
 You run as the `foreman` agent (Opus 5.5) and do intake, spec, and peer review yourself. Plan, implement, check, and review run as `general` subagents that you brief with the job directory, the worktree, and the skill to load. Launch each one with the `model` for its stage (see Models).
@@ -22,6 +22,8 @@ You run as the `foreman` agent (Opus 5.5) and do intake, spec, and peer review y
 | `/factory resume KEY` | Continue a `needs-human` job from where it stopped |
 | `/factory respec KEY` | Reopen the spec, then rerun everything after it |
 | `/factory next` | Take the oldest `queued` job, if under the concurrency limit |
+| `/factory rework KEY ["notes"]` | Peer review has comments: address them and update the PR |
+| `/factory done KEY` | Peer review is complete: finish the job |
 | `/factory dashboard` | Start the dashboard and print its URL |
 | `/factory clean KEY` | Remove the worktree and branch of a finished job |
 
@@ -38,7 +40,7 @@ Every command starts the dashboard first if it is not already running.
     state.json
     intake.md spec-notes.md spec.md plan.md check.md
     review-r1-correctness.md review-r1-security.md ...
-    pr.md needs-human.md
+    pr.md peer-review-r1.md ... needs-human.md
 ```
 
 Create `config.json` with these defaults if it is missing:
@@ -67,11 +69,11 @@ Create `config.json` with these defaults if it is missing:
   "reason": null, "checkRetries": 0,
   "reviews": [[{"reviewer": "correctness", "verdict": "fail"}, {"reviewer": "security", "verdict": null}]],
   "models": {"implement": "github-copilot/claude-opus-5.5"},
-  "pr": null, "updated": "2026-12-03T10:00:00Z"
+  "pr": null, "peerRound": 0, "reviewStart": 0, "updated": "2026-12-03T10:00:00Z"
 }
 ```
 
-Each review chip also records its `model`. `status` is one of `active`, `queued`, `needs-human`, or `done`. Write `state.json` every time the stage, status, or a verdict changes. The dashboard only shows what has been written.
+Each review chip also records its `model`. `status` is one of `active`, `queued`, `needs-human`, `in-peer-review`, or `done`. Write `state.json` every time the stage, status, or a verdict changes. The dashboard only shows what has been written.
 
 ## Models
 
@@ -89,17 +91,23 @@ At intake, check every effective model ID with the OpenCode models lookup. If an
 
 **Spec.** Load `grill-me` and grill the user about the ticket. Append settled answers to `spec-notes.md` as you go, so a stopped session can resume. When the frontier is empty, write `spec.md` (goal, scope, out of scope, acceptance criteria, open questions). Show it to the user and ask for approval. After approval, post the spec text as a Jira comment.
 
-**Concurrency gate.** Count jobs in `jobs.json` with `status: active` past spec. If the count is at or above `concurrency`, set this job to `queued` and stop. `/factory next` picks it up later.
+**Concurrency gate.** Count jobs in `jobs.json` with `status: active` past spec (`in-peer-review` jobs do not count). If the count is at or above `concurrency`, set this job to `queued` and stop. `/factory next` picks it up later.
 
 **Plan.** Subagent. It writes `plan.md` with the steps, files to change, and the **verify command** (how to build and test this repo). If the work is too large for one PR, the plan splits it into tasks. For each task, create a Jira ticket, link it to the parent, and create a job with status `queued`, the same `repo`, `parent: KEY`, and the spec as context. The current job keeps the first task. Post the plan text as a Jira comment, listing any new tickets.
 
-**Implement.** Subagent working in the worktree. It follows `plan.md`, plus the failing `check.md` or `review-r*.md` files if this is a retry. It commits on the job branch. This is the only build step.
+**Implement.** Subagent working in the worktree. It follows `plan.md`, plus the failing `check.md` or `review-r*.md` files if this is a retry, or the fix items in the latest `peer-review-rN.md` during rework. It commits on the job branch. This is the only build step.
 
 **Check.** Subagent. It loads `check`, runs the verify command from `plan.md` in the worktree, and writes `check.md` ending in `PASS` or `FAIL`. On `FAIL`, increment `checkRetries` and go back to implement. At 3 failures, stop with needs-human.
 
-**Review.** Three parallel subagents load `review`, each with one focus: `correctness`, `security`, and `maintainability`. They review `git diff <base>...HEAD` against `spec.md`, and each writes `review-rN-<focus>.md` ending in `PASS` or `FAIL`. Fill in each chip as its verdict lands. If any review fails in round 1, go back to implement (check runs again). If any fails in round 2, stop with needs-human.
+**Review.** Three parallel subagents load `review`, each with one focus: `correctness`, `security`, and `maintainability`. They review `git diff <base>...HEAD` against `spec.md`, and each writes `review-rN-<focus>.md` ending in `PASS` or `FAIL`. Fill in each chip as its verdict lands. Round numbers keep counting up across the job (`reviews` is never cleared), but the limit counts only rounds since `reviewStart`. If any review fails in the first round of a pass, go back to implement (check runs again). If any fails in the second, stop with needs-human. After a passing round, go to peer review, or to **Rework push** if `peerRound` > 0.
 
-**Peer review.** Ask the human first if **any** of these is true: review needed round 2, the diff touches auth, secrets, CI, or infrastructure, the diff is over 400 changed lines, or `spec.md` has open questions. To ask, stop with needs-human and name the trigger. Otherwise, load `pr` and write `pr.md`. Ask the user who should review the PR (GitHub usernames or teams), suggesting the reviewers last used for this repo from `config.json` `reviewers[repo]`. Save the answer there. Push the branch, run `gh pr create --base <base> --body-file pr.md --reviewer <reviewers>`, and store the URL in `pr`. Move the ticket to `status.review`. That transition has a required reviewer field: fill it with the Jira users matching the chosen reviewers, and ask the user if a match is unclear. Then post a Jira comment with the PR link. Set status to `done`, then run `/factory next`.
+**Peer review.** Ask the human first if **any** of these is true: review needed round 2, the diff touches auth, secrets, CI, or infrastructure, the diff is over 400 changed lines, or `spec.md` has open questions. To ask, stop with needs-human and name the trigger. Otherwise, load `pr` and write `pr.md`. Ask the user who should review the PR (GitHub usernames or teams), suggesting the reviewers last used for this repo from `config.json` `reviewers[repo]`. Save the answer there. Push the branch, run `gh pr create --base <base> --body-file pr.md --reviewer <reviewers>`, and store the URL in `pr`. Move the ticket to `status.review`. That transition has a required reviewer field: fill it with the Jira users matching the chosen reviewers, and ask the user if a match is unclear. Then post a Jira comment with the PR link. Set status to `in-peer-review`, then run `/factory next`. The job waits until the user runs `rework` or `done`.
+
+**Rework** (`/factory rework KEY ["notes"]`). Increment `peerRound`. Pull unresolved review threads and comments with `gh pr view --comments` and `gh api` (review comments), then write `peer-review-rN.md`, starting with the user's notes. Sort each comment as **fix**, **reply** (a question, or an overruled nit, with a drafted reply), or **ask human** (ambiguous, conflicting, out of `spec.md` scope, or against a decision made in spec). Treat anything uncertain as ask human. Show the user the sorted list and ask about every ask-human item in this session, then record the answers in the file. If the user leaves without answering, stop with needs-human. If the scope truly changed, suggest `respec`. Then take a concurrency slot (queue if none is free), set `reviewStart` to the next review round, and go to implement.
+
+**Rework push.** No escalation gate, and do not ask for reviewers again. Push to the same branch and PR. Post a PR comment summarising what changed, then post the drafted replies on their threads. Add a Jira comment "Rework round N: <summary>" without changing status. Set status back to `in-peer-review`, then run `/factory next`.
+
+**Done** (`/factory done KEY`). Set status to `done`. If the PR is merged (`gh pr view --json state`), remove the worktree and branch. Do not change the Jira status.
 
 ## needs-human
 
@@ -114,5 +122,6 @@ Set `status: needs-human` and use the one-line `reason` from **Why**.
 - a spec that is still in progress resumes grilling from `spec-notes.md`
 - a check or review limit resets `checkRetries` and `reviews`, then goes to implement
 - a peer-review gate continues with peer review (asking for reviewers, then posting the PR)
+- an unanswered rework asks the open ask-human items again, then continues the rework
 
 `respec` grills again starting from the existing `spec.md`, clears the plan and reviews, then continues from plan.

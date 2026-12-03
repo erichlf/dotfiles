@@ -13,6 +13,8 @@
   .card { background: #1c1c20; border: 1px solid #2c2c32; border-radius: 6px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
   .card.needs-human { border: 2px solid #e5484d; background: #2a1517; }
   .card.queued { opacity: .6; }
+  .card.in-peer-review { border-color: #3b6fd4; }
+  .tag { display: inline-block; font-size: 11px; color: #6ea8fe; border: 1px solid #3b6fd4; border-radius: 4px; padding: 0 4px; margin-top: 6px; }
   .key { font-weight: 600; }
   .meta { color: #777; font-size: 12px; }
   .reason { color: #ff6b6f; font-size: 12px; margin-top: 4px; }
@@ -63,7 +65,7 @@ function card(j) {
   return `<div class="card ${j.status}" onclick="openJob('${j.key}')">
     <div class="key">${j.key}</div><div>${esc(j.title || "")}</div>
     <div class="meta">${(j.repo || "").split("/").pop()}${j.parent ? " · ↑" + j.parent : ""}</div>
-    ${rounds}${j.status === "needs-human" ? `<div class="reason">${esc(j.reason || "needs human")}</div>` : ""}
+    ${rounds}${j.peerRound ? `<span class="tag">PR r${j.peerRound + 1}</span>` : ""}${j.status === "needs-human" ? `<div class="reason">${esc(j.reason || "needs human")}</div>` : ""}
   </div>`;
 }
 
@@ -76,7 +78,8 @@ async function openJob(key, file) {
   openKey = key;
   const j = jobs.find(x => x.key === key);
   const reviewFiles = (j.reviews || []).flatMap((r, i) => r.map(c => `review-r${i + 1}-${c.reviewer}.md`));
-  const files = [...FILES, ...reviewFiles];
+  const peerFiles = Array.from({ length: j.peerRound || 0 }, (_, i) => `peer-review-r${i + 1}.md`);
+  const files = [...FILES, ...reviewFiles, ...peerFiles];
   const found = (await Promise.all(files.map(f =>
     fetch(`jobs/${key}/${f}`, { cache: "no-store" }).then(r => r.ok ? f : null)))).filter(Boolean);
   file = file || found[0];
