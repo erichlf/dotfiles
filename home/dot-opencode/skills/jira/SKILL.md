@@ -26,4 +26,6 @@ The first call in a session needs the `cloudId`: call `getAccessibleAtlassianRes
 | Link tickets | `createIssueLink` (type `Relates`, or `Blocks` when order matters) |
 | Change status | `getTransitionsForJiraIssue`, then `transitionJiraIssue` with the id whose name matches. Pass any required transition-screen fields, such as a reviewer, in `fields`. |
 
+Write comments as the user would. Do not label or sign them as coming from the factory, an agent, or AI (no "Factory:" prefixes, "posted by" footers, or bot emoji).
+
 If the MCP server is unavailable, stop and tell the user to run `opencode mcp auth atlassian`. Do not fall back to scraping or other tools.
