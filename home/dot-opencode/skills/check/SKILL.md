@@ -1,0 +1,43 @@
+---
+name: check
+description: Verify the current changes build, pass linting, and pass applicable tests. Use when asked to check, validate, or verify changes before committing or opening a PR.
+---
+
+# Check
+
+## Trigger
+
+The user wants to know whether the current changes build, pass linting, and pass their applicable tests.
+
+## Workflow
+
+1. Identify the changes from the branch: find the default branch (e.g. `git symbolic-ref refs/remotes/origin/HEAD`), then use `git diff -U0 $(git merge-base HEAD <default>)` to get the changed files and line ranges, including staged and unstaged edits. Ignore untracked files.
+2. Find the build, lint, and test commands. Read `AGENTS.md` first, then discover from project files:
+   - `CMakeLists.txt`/`CMakePresets.json`, `Makefile`/`justfile`, `meson.build`, `pyproject.toml`, `tox.ini`/`noxfile.py`, `pytest.ini`, `.pre-commit-config.yaml`, CI config, README.
+   - C++: reuse an existing build directory or preset (`cmake --preset`, `cmake --build <dir>`) instead of creating a new one. Lint with the configured tools, such as `clang-tidy` (using `compile_commands.json`), `clang-format --dry-run --Werror`, or `cppcheck`.
+   - Python: use the project's environment and runner (`uv run`, `poetry run`, `hatch run`, or the active venv). Lint and type check with the configured tools, such as `ruff check`, `ruff format --check`, `mypy`, or `pyright`. A "build" may be an import or compile check, or a package build if the project defines one. Test with `pytest`.
+   - C++: test with `ctest` (use `-R` or `--tests-regex` to select tests).
+   - If `pre-commit` is configured, running it on the changed files is a good lint pass.
+   - If no commands can be found, ask the user once and offer to record them in `AGENTS.md`.
+3. If the build is expected to be slow (e.g. a full C++ build), say so and ask before starting.
+4. Run the build, then the linter, even if the build failed. Skip lint only if it needs build artifacts the failed build did not produce (e.g. `compile_commands.json`), and say so. Run type checks too if they are separate from the build.
+5. Lint the diff only. Prefer native diff modes: `git clang-format <merge-base>`, `clang-tidy-diff.py`. For other tools (`ruff`, `mypy`, `pyright`, `cppcheck`), run on the changed files and keep only findings whose file and line fall in the changed ranges. Decide pass/fail from the filtered findings, not the tool's exit code. For type checkers, also note how many findings were hidden outside the diff. A changed header does not trigger linting of the files that include it; the build covers that.
+6. Run the applicable tests, meaning tests that cover the changed files: changed test files, tests that import or include a changed module, and tests mapped to changed sources by naming convention or `ctest` target. Skip tests if the build is blocked or failed. Run the full suite only if the user asks or the applicable set cannot be determined, and say so first if it is likely slow. Report skipped tests and why.
+7. Report failures with file, line, and message. Group repeated errors.
+8. If a check cannot run because of the environment (missing compiler, inactive venv, unconfigured build directory), report it as blocked, separate from a failure, and ask the user what to do.
+
+## Guardrails
+
+- Report only. Do not fix anything, including with formatters or `--fix`.
+- Do not run the full test suite unless asked or the applicable tests cannot be determined.
+- Do not change lint config, disable rules, or add ignore comments.
+- Do not install dependencies, modify lockfiles, or repair the environment.
+- Do not invent commands when none can be found.
+
+## Output
+
+- Commands run
+- Build result (pass/fail/blocked)
+- Lint result (pass/fail/blocked/skipped)
+- Test result (pass/fail/blocked/skipped), with the tests selected
+- Failures, grouped, with locations
