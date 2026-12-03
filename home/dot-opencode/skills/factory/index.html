@@ -58,7 +58,7 @@ async function load() {
 
 function card(j) {
   const rounds = (j.reviews || []).map(r =>
-    `<div class="round">${r.map(c => `<span class="chip ${c.verdict || ""}" title="${c.reviewer}: ${c.verdict || "pending"}"></span>`).join("")}</div>`).join("");
+    `<div class="round">${r.map(c => `<span class="chip ${c.verdict || ""}" title="${c.reviewer}: ${c.verdict || "pending"}${c.model ? " · " + c.model.split("/").pop() : ""}"></span>`).join("")}</div>`).join("");
   return `<div class="card ${j.status}" onclick="openJob('${j.key}')">
     <div class="key">${j.key}</div><div>${esc(j.title || "")}</div>
     <div class="meta">${(j.repo || "").split("/").pop()}${j.parent ? " · ↑" + j.parent : ""}</div>
