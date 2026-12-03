@@ -2,25 +2,27 @@
 <html>
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark">
 <title>Factory</title>
 <style>
-  body { font: 14px system-ui, sans-serif; margin: 0; background: #f6f6f4; color: #222; }
+  body { font: 14px system-ui, sans-serif; margin: 0; background: #121214; color: #ddd; }
   header { padding: 14px 20px; font-weight: 600; }
   .board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; padding: 0 20px 20px; }
-  .col h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #888; margin: 0 0 8px; }
-  .card { background: #fff; border: 1px solid #e4e4e0; border-radius: 6px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
-  .card.needs-human { border: 2px solid #d33; background: #fff5f5; }
+  .col h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #777; margin: 0 0 8px; }
+  .card { background: #1c1c20; border: 1px solid #2c2c32; border-radius: 6px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
+  .card.needs-human { border: 2px solid #e5484d; background: #2a1517; }
   .card.queued { opacity: .6; }
   .key { font-weight: 600; }
-  .meta { color: #888; font-size: 12px; }
-  .reason { color: #d33; font-size: 12px; margin-top: 4px; }
+  .meta { color: #777; font-size: 12px; }
+  .reason { color: #ff6b6f; font-size: 12px; margin-top: 4px; }
   .round { display: flex; gap: 4px; margin-top: 6px; }
-  .chip { width: 14px; height: 14px; border-radius: 50%; background: #ddd; }
-  .chip.pass { background: #3a3; } .chip.fail { background: #d33; }
-  #panel { position: fixed; top: 0; right: 0; width: 50%; height: 100%; background: #fff; border-left: 1px solid #ddd;
+  .chip { width: 14px; height: 14px; border-radius: 50%; background: #3a3a40; }
+  .chip.pass { background: #30a46c; } .chip.fail { background: #e5484d; }
+  #panel { position: fixed; top: 0; right: 0; width: 50%; height: 100%; background: #18181b; border-left: 1px solid #2c2c32;
            overflow: auto; padding: 20px; box-sizing: border-box; display: none; }
-  #panel nav a { margin-right: 10px; cursor: pointer; color: #36c; }
-  #panel pre { background: #f4f4f4; padding: 8px; overflow: auto; }
+  #panel nav a { margin-right: 10px; cursor: pointer; color: #6ea8fe; }
+  a { color: #6ea8fe; }
+  #panel pre { background: #232328; padding: 8px; overflow: auto; }
 </style>
 </head>
 <body>
