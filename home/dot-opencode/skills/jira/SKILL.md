@@ -5,7 +5,7 @@ description: Read and update Jira tickets on mmodal.atlassian.net through the At
 
 # Skill: jira
 
-Jira is reached through the `atlassian` MCP server (OAuth, no API token). Its tools are prefixed `atlassian_`.
+Jira is reached through the `atlassian` MCP server (`https://mcp.atlassian.com/v2/mcp`, OAuth, no API token). Its tools are prefixed `atlassian_`.
 
 ## Setup (once)
 
