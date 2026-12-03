@@ -1,5 +1,5 @@
 ---
-description: Run the software factory (KEY, resume, respec, next, dashboard, clean)
+description: Run the software factory (KEY, resume, respec, rework, done, next, dashboard, clean)
 agent: foreman
 subagent: false
 ---
