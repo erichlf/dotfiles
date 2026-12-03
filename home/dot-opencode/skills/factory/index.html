@@ -18,9 +18,9 @@
   .key { font-weight: 600; }
   .meta { color: #777; font-size: 12px; }
   .reason { color: #ff6b6f; font-size: 12px; margin-top: 4px; }
-  .round { display: flex; gap: 4px; margin-top: 6px; }
-  .chip { width: 14px; height: 14px; border-radius: 50%; background: #3a3a40; }
-  .chip.pass { background: #30a46c; } .chip.fail { background: #e5484d; }
+  .round { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .chip { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: #3a3a40; color: #bbb; }
+  .chip.pass { background: #30a46c; color: #fff; } .chip.fail { background: #e5484d; color: #fff; }
   #panel { position: fixed; top: 0; right: 0; width: 50%; height: 100%; background: #18181b; border-left: 1px solid #2c2c32;
            overflow: auto; padding: 20px; box-sizing: border-box; display: none; }
   #panel nav a { margin-right: 10px; cursor: pointer; color: #6ea8fe; }
@@ -61,7 +61,7 @@ async function load() {
 
 function card(j) {
   const rounds = (j.reviews || []).map(r =>
-    `<div class="round">${r.map(c => `<span class="chip ${c.verdict || ""}" title="${c.reviewer}: ${c.verdict || "pending"}${c.model ? " · " + c.model.split("/").pop() : ""}"></span>`).join("")}</div>`).join("");
+    `<div class="round">${r.map(c => `<span class="chip ${c.verdict || ""}" title="${c.reviewer}: ${c.verdict || "pending"}${c.model ? " · " + c.model.split("/").pop() : ""}">${c.reviewer}</span>`).join("")}</div>`).join("");
   return `<div class="card ${j.status}" onclick="openJob('${j.key}')">
     <div class="key">${j.key}</div><div>${esc(j.title || "")}</div>
     <div class="meta">${(j.repo || "").split("/").pop()}${j.parent ? " · ↑" + j.parent : ""}</div>
