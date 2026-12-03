@@ -1,0 +1,29 @@
+---
+name: jira
+description: Read and update Jira tickets on mmodal.atlassian.net through the Atlassian MCP server. Use when a task needs to fetch an issue, comment, create or link issues, or change status.
+---
+
+# Skill: jira
+
+Jira is reached through the `atlassian` MCP server (OAuth, no API token). Its tools are prefixed `atlassian_`.
+
+## Setup (once)
+
+```
+opencode mcp auth atlassian   # browser login
+opencode mcp list             # should show "atlassian ✓"
+```
+
+The first call in a session needs the `cloudId`: call `getAccessibleAtlassianResources` and pick the site `mmodal.atlassian.net`.
+
+## Operations
+
+| Need | Tool |
+|---|---|
+| Read a ticket | `getJiraIssue` (issueIdOrKey) |
+| Comment | `addCommentToJiraIssue` (body is markdown; post text, never attach files) |
+| Create a ticket | `createJiraIssue` (same project as the parent, issue type `Task`) |
+| Link tickets | `createIssueLink` (type `Relates`, or `Blocks` when order matters) |
+| Change status | `getTransitionsForJiraIssue`, then `transitionJiraIssue` with the id whose name matches. Pass any required transition-screen fields, such as a reviewer, in `fields`. |
+
+If the MCP server is unavailable, stop and tell the user to run `opencode mcp auth atlassian`. Do not fall back to scraping or other tools.
