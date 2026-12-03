@@ -95,7 +95,7 @@ At intake, check every effective model ID with the OpenCode models lookup. If an
 
 **Plan.** Subagent. It writes `plan.md` with the steps, files to change, and the **verify command** (how to build and test this repo). If the work is too large for one PR, the plan splits it into tasks. For each task, create a Jira ticket, link it to the parent, and create a job with status `queued`, the same `repo`, `parent: KEY`, and the spec as context. The current job keeps the first task. Post the plan text as a Jira comment, listing any new tickets.
 
-**Implement.** Subagent working in the worktree. It follows `plan.md`, plus the failing `check.md` or `review-r*.md` files if this is a retry, or the fix items in the latest `peer-review-rN.md` during rework. It commits on the job branch. This is the only build step.
+**Implement.** Subagent working in the worktree. It follows `plan.md`, plus the failing `check.md` or `review-r*.md` files if this is a retry, or the fix items in the latest `peer-review-rN.md` during rework. It commits on the job branch. This is the only build step. Brief it explicitly: "Do not run build, test, lint, or format commands, including the plan's verify command. The check step does that."
 
 **Check.** Subagent. It loads `check`, runs the verify command from `plan.md` in the worktree, and writes `check.md` ending in `PASS` or `FAIL`. On `FAIL`, increment `checkRetries` and go back to implement. At 3 failures, stop with needs-human.
 
