@@ -12,13 +12,13 @@ intake → spec → plan → implement → check → review → peer-review → 
                           ↑__________|________|
 ```
 
-You do intake, spec, and peer review yourself. Plan, implement, check, and review run as `general` subagents that you brief with the job directory, the worktree, and the skill to load.
+You run as the `foreman` agent (Opus 5.5) and do intake, spec, and peer review yourself. Plan, implement, check, and review run as `general` subagents that you brief with the job directory, the worktree, and the skill to load. Launch each one with the `model` for its stage (see Models).
 
 ## Commands
 
 | Command | Does |
 |---|---|
-| `/factory KEY` | Start a job for Jira ticket KEY in the current repo |
+| `/factory KEY [--model stage=model ...]` | Start a job for Jira ticket KEY in the current repo |
 | `/factory resume KEY` | Continue a `needs-human` job from where it stopped |
 | `/factory respec KEY` | Reopen the spec, then rerun everything after it |
 | `/factory next` | Take the oldest `queued` job, if under the concurrency limit |
@@ -32,7 +32,7 @@ Every command starts the dashboard first if it is not already running.
 ```
 ~/.factory/
   index.html          # copied from this skill's directory
-  config.json         # {"concurrency": 1, "status": {"start": "In Development", "review": "Code review"}, "reviewers": {}}
+  config.json         # see defaults below
   jobs.json           # ["KEY", ...] newest last
   jobs/KEY/
     state.json
@@ -41,7 +41,23 @@ Every command starts the dashboard first if it is not already running.
     pr.md needs-human.md
 ```
 
-Create `config.json` with the defaults above if it is missing. `state.json` contains:
+Create `config.json` with these defaults if it is missing:
+
+```json
+{
+  "concurrency": 1,
+  "status": {"start": "In Development", "review": "Code review"},
+  "reviewers": {},
+  "models": {
+    "plan": "github-copilot/claude-opus-5.5",
+    "implement": "github-copilot/claude-sonnet-5.5",
+    "check": "github-copilot/claude-haiku-5.5",
+    "review": "github-copilot/claude-opus-5.5"
+  }
+}
+```
+
+`state.json` contains:
 
 ```json
 {
@@ -50,11 +66,20 @@ Create `config.json` with the defaults above if it is missing. `state.json` cont
   "parent": null, "stage": "check", "status": "active",
   "reason": null, "checkRetries": 0,
   "reviews": [[{"reviewer": "correctness", "verdict": "fail"}, {"reviewer": "security", "verdict": null}]],
+  "models": {"implement": "github-copilot/claude-opus-5.5"},
   "pr": null, "updated": "2026-12-03T10:00:00Z"
 }
 ```
 
-`status` is one of `active`, `queued`, `needs-human`, or `done`. Write `state.json` every time the stage, status, or a verdict changes. The dashboard only shows what has been written.
+Each review chip also records its `model`. `status` is one of `active`, `queued`, `needs-human`, or `done`. Write `state.json` every time the stage, status, or a verdict changes. The dashboard only shows what has been written.
+
+## Models
+
+A stage's model is the job's `models[stage]` if present, otherwise `config.json` `models[stage]`. `review` applies to all three reviewers.
+
+`--model stage=model` overrides one stage for this ticket. The flag can be repeated, and `stage` is one of `plan`, `implement`, `check`, or `review`. Reject `foreman=` (that model is fixed by the agent). A model without a `/` gets the `github-copilot/` prefix. Save overrides in the job's `models`. They persist through `resume` and `respec`, and sub-tickets created by the plan inherit them.
+
+At intake, check every effective model ID with the OpenCode models lookup. If any is unknown, stop before creating the worktree and name the bad ID.
 
 ## Stages
 
