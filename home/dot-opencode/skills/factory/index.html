@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Factory</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0; background: #f6f6f4; color: #222; }
+  header { padding: 14px 20px; font-weight: 600; }
+  .board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; padding: 0 20px 20px; }
+  .col h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #888; margin: 0 0 8px; }
+  .card { background: #fff; border: 1px solid #e4e4e0; border-radius: 6px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
+  .card.needs-human { border: 2px solid #d33; background: #fff5f5; }
+  .card.queued { opacity: .6; }
+  .key { font-weight: 600; }
+  .meta { color: #888; font-size: 12px; }
+  .reason { color: #d33; font-size: 12px; margin-top: 4px; }
+  .round { display: flex; gap: 4px; margin-top: 6px; }
+  .chip { width: 14px; height: 14px; border-radius: 50%; background: #ddd; }
+  .chip.pass { background: #3a3; } .chip.fail { background: #d33; }
+  #panel { position: fixed; top: 0; right: 0; width: 50%; height: 100%; background: #fff; border-left: 1px solid #ddd;
+           overflow: auto; padding: 20px; box-sizing: border-box; display: none; }
+  #panel nav a { margin-right: 10px; cursor: pointer; color: #36c; }
+  #panel pre { background: #f4f4f4; padding: 8px; overflow: auto; }
+</style>
+</head>
+<body>
+<header>Factory</header>
+<div class="board" id="board"></div>
+<div id="panel"></div>
+<script>
+const STAGES = ["intake", "spec", "plan", "implement", "check", "review", "peer-review", "done"];
+const FILES = ["needs-human.md", "intake.md", "spec-notes.md", "spec.md", "plan.md", "check.md", "pr.md"];
+let jobs = [], openKey = null;
+
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+function md(src) {
+  const out = [];
+  for (const block of esc(src).split(/```/).entries()) {
+    const [i, text] = block;
+    if (i % 2) { out.push(`<pre>${text.replace(/^\w*\n/, "")}</pre>`); continue; }
+    out.push(text
+      .replace(/^### (.*)$/gm, "<h4>$1</h4>").replace(/^## (.*)$/gm, "<h3>$1</h3>").replace(/^# (.*)$/gm, "<h2>$1</h2>")
+      .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/^[-*] (.*)$/gm, "<li>$1</li>").replace(/\n\n/g, "<p>"));
+  }
+  return out.join("");
+}
+
+async function load() {
+  const keys = await fetch("jobs.json", { cache: "no-store" }).then(r => r.json()).catch(() => []);
+  jobs = (await Promise.all(keys.map(k =>
+    fetch(`jobs/${k}/state.json`, { cache: "no-store" }).then(r => r.json()).catch(() => null)))).filter(Boolean);
+  render();
+}
+
+function card(j) {
+  const rounds = (j.reviews || []).map(r =>
+    `<div class="round">${r.map(c => `<span class="chip ${c.verdict || ""}" title="${c.reviewer}: ${c.verdict || "pending"}"></span>`).join("")}</div>`).join("");
+  return `<div class="card ${j.status}" onclick="openJob('${j.key}')">
+    <div class="key">${j.key}</div><div>${esc(j.title || "")}</div>
+    <div class="meta">${(j.repo || "").split("/").pop()}${j.parent ? " · ↑" + j.parent : ""}</div>
+    ${rounds}${j.status === "needs-human" ? `<div class="reason">${esc(j.reason || "needs human")}</div>` : ""}
+  </div>`;
+}
+
+function render() {
+  document.getElementById("board").innerHTML = STAGES.map(s =>
+    `<div class="col"><h3>${s}</h3>${jobs.filter(j => (j.status === "done" ? "done" : j.stage) === s).map(card).join("")}</div>`).join("");
+}
+
+async function openJob(key, file) {
+  openKey = key;
+  const j = jobs.find(x => x.key === key);
+  const reviewFiles = (j.reviews || []).flatMap((r, i) => r.map(c => `review-r${i + 1}-${c.reviewer}.md`));
+  const files = [...FILES, ...reviewFiles];
+  const found = (await Promise.all(files.map(f =>
+    fetch(`jobs/${key}/${f}`, { cache: "no-store" }).then(r => r.ok ? f : null)))).filter(Boolean);
+  file = file || found[0];
+  const text = file ? await fetch(`jobs/${key}/${file}`, { cache: "no-store" }).then(r => r.text()) : "No files yet.";
+  const panel = document.getElementById("panel");
+  panel.style.display = "block";
+  panel.innerHTML = `<nav><a onclick="closeJob()">✕</a>${found.map(f => `<a onclick="openJob('${key}','${f}')">${f}</a>`).join("")}</nav>
+    <h2>${key}${j.pr ? ` · <a href="${j.pr}">PR</a>` : ""}</h2>${md(text)}`;
+}
+
+function closeJob() { openKey = null; document.getElementById("panel").style.display = "none"; }
+
+load();
+setInterval(load, 3000);
+</script>
+</body>
+</html>
