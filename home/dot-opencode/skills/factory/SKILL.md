@@ -102,11 +102,11 @@ Before creating the worktree, check the triage gate:
 
 **Concurrency gate.** Count jobs in `jobs.json` with `status: active` past spec (`in-peer-review` jobs do not count). If the count is at or above `concurrency`, set this job to `queued` and stop. `/factory next` picks it up later.
 
-**Plan.** Subagent. It writes `plan.md` with the steps, files to change, and the **verify command** (how to build and test this repo). If the work is too large for one PR, the plan splits it into tasks. For each task, create a Jira ticket, link it to the parent, and create a job with status `queued`, the same `repo`, `parent: KEY`, and the spec as context. The current job keeps the first task. Post the plan text as a Jira comment, listing any new tickets.
+**Plan.** Subagent. It writes `plan.md` with the steps, files to change, and optional **verify hints**: project-specific commands for the check step to prefer (build presets, test targets, extra checks). Hints never replace or narrow what check runs. If the work is too large for one PR, the plan splits it into tasks. For each task, create a Jira ticket, link it to the parent, and create a job with status `queued`, the same `repo`, `parent: KEY`, and the spec as context. The current job keeps the first task. Post the plan text as a Jira comment, listing any new tickets.
 
-**Implement.** Subagent working in the worktree. It follows `plan.md`, plus the failing `check.md` or `review-r*.md` files if this is a retry, or the fix items in the latest `peer-review-rN.md` during rework. It commits on the job branch. This is the only build step. Brief it explicitly: "Do not run build, test, lint, or format commands, including the plan's verify command. The check step does that."
+**Implement.** Subagent working in the worktree. It follows `plan.md`, plus the failing `check.md` or `review-r*.md` files if this is a retry, or the fix items in the latest `peer-review-rN.md` during rework. It commits on the job branch. This is the only build step. Brief it explicitly: "Do not run build, test, lint, or format commands, including the plan's verify hints. The check step does that." On a check retry, add: "Fix only the findings in `check.md`. Do not fix lint issues outside the diff."
 
-**Check.** Subagent. It loads `check`, runs the verify command from `plan.md` in the worktree, and writes `check.md` ending in `PASS` or `FAIL`. On `FAIL`, increment `checkRetries` and go back to implement. At 3 failures, stop with needs-human.
+**Check.** Subagent. It loads `check` in non-interactive mode and always runs all three parts in the worktree: build (if the code is compiled), lint on the diff only, and the applicable unit tests. It uses the verify hints from `plan.md` as preferred commands and runs any extra checks they list. It writes `check.md` with one result line each for build, lint, and tests (`PASS`, `FAIL`, `BLOCKED`, or `SKIPPED` with a reason), lint findings as file:line, rule ID, and message, and a final verdict of `PASS`, `FAIL`, or `BLOCKED`. A missing part or a skip without a reason is `FAIL`. On `FAIL`, increment `checkRetries` and go back to implement. At 3 failures, stop with needs-human. On `BLOCKED` (an environment problem, or no commands found), stop with needs-human without incrementing `checkRetries`.
 
 **Review.** Three parallel subagents load `review`, each with one focus: `correctness`, `security`, and `maintainability`. They review `git diff <base>...HEAD` against `spec.md`, and each writes `review-rN-<focus>.md` ending in `PASS` or `FAIL`. Fill in each chip as its verdict lands. Round numbers keep counting up across the job (`reviews` is never cleared), but the limit counts only rounds since `reviewStart`. If any review fails in the first round of a pass, go back to implement (check runs again). If any fails in the second, stop with needs-human. After a passing round, go to peer review, or to **Rework push** if `peerRound` > 0.
 
@@ -129,6 +129,7 @@ Set `status: needs-human` and use the one-line `reason` from **Why**.
 
 `resume` deletes `needs-human.md`, sets status back to `active`, and continues:
 - a spec that is still in progress resumes grilling from `spec-notes.md`
+- a blocked check runs check again
 - a check or review limit resets `checkRetries` and `reviews`, then goes to implement
 - a peer-review gate continues with peer review (asking for reviewers, then posting the PR)
 - an unanswered rework asks the open ask-human items again, then continues the rework
