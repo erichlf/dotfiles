@@ -21,7 +21,7 @@ You run as the `foreman` agent (Opus 5.5) and do intake, spec, and peer review y
 | `/factory KEY [--model stage=model ...]` | Start a job for Jira ticket KEY in the current repo |
 | `/factory resume KEY` | Continue a `needs-human` job from where it stopped |
 | `/factory respec KEY` | Reopen the spec, then rerun everything after it |
-| `/factory next` | Take the oldest `queued` job, if under the concurrency limit |
+| `/factory next` | Take the oldest `queued` job, if under the concurrency limit (see Blocker gate) |
 | `/factory rework KEY ["notes"]` | Peer review has comments: address them and update the PR |
 | `/factory done KEY` | Peer review is complete: finish the job |
 | `/factory dashboard` | Start the dashboard and print its URL |
@@ -50,6 +50,11 @@ Create `config.json` with these defaults if it is missing:
   "concurrency": 1,
   "status": {"start": "In Development", "review": "Code review"},
   "reviewers": {},
+  "blockingLinks": [
+    {"name": "Blockers", "direction": "inward"},
+    {"name": "Blocks", "direction": "inward"},
+    {"name": "Requirement", "direction": "outward"}
+  ],
   "models": {
     "plan": "github-copilot/claude-opus-5.5",
     "implement": "github-copilot/claude-sonnet-5.5",
@@ -69,7 +74,7 @@ Create `config.json` with these defaults if it is missing:
   "reason": null, "checkRetries": 0,
   "reviews": [[{"reviewer": "correctness", "verdict": "fail"}, {"reviewer": "security", "verdict": null}]],
   "models": {"implement": "github-copilot/claude-opus-5.5"},
-  "pr": null, "peerRound": 0, "reviewStart": 0, "updated": "2026-12-03T10:00:00Z"
+  "pr": null, "peerRound": 0, "reviewStart": 0, "blockerOverrides": [], "updated": "2026-12-03T10:00:00Z"
 }
 ```
 
@@ -97,12 +102,25 @@ Before creating the worktree, check the triage gate:
 - If the latest verdict is not `ready`, stop with needs-human and name the verdict. If human comments came after that verdict, show the verdict with those comments and ask whether to proceed instead.
 - The user can override either stop in session. Record the override in `intake.md`.
 - A `ready` verdict wins over a triage sprint. Note in `intake.md` that the ticket is still in that sprint.
+- If the triage gate stops, also list any open blockers (see Blocker gate) in `needs-human.md` for context.
+
+After the triage gate passes, and still before creating the worktree, run the blocker gate.
+
+**Blocker gate.** Read `fields.issuelinks` from the full issue view. A link is blocking if its type name and direction match an entry in `config.json` `blockingLinks`: `inward` means the other issue is the `inwardIssue` ("is blocked by"), `outward` means it is the `outwardIssue` ("requires"). A blocker counts only if its status category is not Done and its key is not in `blockerOverrides`. Parent and subtask relations never count. List resolved blockers in `intake.md`. If any blocker counts, stop with needs-human and set `reason` to "blocked by KEY-1, KEY-2". The user can override in session: append the overridden keys to `blockerOverrides` and record the override in `intake.md`. A blocker added later still stops the job.
+
+The blocker gate also runs on `resume` and when `/factory next` picks a queued job. In `next`, if the job is blocked, ask the user to choose:
+- **Override**: add the keys to `blockerOverrides` and start the job.
+- **Skip**: leave it `queued` and try the next queued job.
+- **Park**: stop it with needs-human and try the next queued job.
+- **Stop**: end `next`.
+
+If the user leaves without answering, park it.
 
 **Spec.** Load `grill-me` and grill the user about the ticket. Use triage findings from `intake.md` (affected code, root cause, approach) as recommended answers to confirm, not as settled facts. Append settled answers to `spec-notes.md` as you go, so a stopped session can resume. When the frontier is empty, write `spec.md` (goal, scope, out of scope, acceptance criteria, open questions). Show it to the user and ask for approval. After approval, post the spec text as a Jira comment.
 
 **Concurrency gate.** Count jobs in `jobs.json` with `status: active` past spec (`in-peer-review` jobs do not count). If the count is at or above `concurrency`, set this job to `queued` and stop. `/factory next` picks it up later.
 
-**Plan.** Subagent. It writes `plan.md` with the steps, files to change, and optional **verify hints**: project-specific commands for the check step to prefer (build presets, test targets, extra checks). Hints never replace or narrow what check runs. If the work is too large for one PR, the plan splits it into tasks. For each task, create a Jira ticket, link it to the parent, and create a job with status `queued`, the same `repo`, `parent: KEY`, and the spec as context. The current job keeps the first task. Post the plan text as a Jira comment, listing any new tickets.
+**Plan.** Subagent. It writes `plan.md` with the steps, files to change, and optional **verify hints**: project-specific commands for the check step to prefer (build presets, test targets, extra checks). Hints never replace or narrow what check runs. If the work is too large for one PR, the plan splits it into tasks. The plan lists dependencies between tasks (e.g. `T3 after T1`). The current job's task must have none, or the plan is invalid. For each task, create a Jira ticket, link it to the parent, add a `Blocks` link from each task it depends on, and create a job with status `queued`, the same `repo`, `parent: KEY`, and the spec as context. The current job keeps the first task. Post the plan text as a Jira comment, listing any new tickets.
 
 **Implement.** Subagent working in the worktree. It follows `plan.md`, plus the failing `check.md` or `review-r*.md` files if this is a retry, or the fix items in the latest `peer-review-rN.md` during rework. It commits on the job branch. This is the only build step. Brief it explicitly: "Do not run build, test, lint, or format commands, including the plan's verify hints. The check step does that." On a check retry, add: "Fix only the findings in `check.md`. Do not fix lint issues outside the diff."
 
@@ -122,12 +140,13 @@ Before creating the worktree, check the triage gate:
 
 Write `needs-human.md` with:
 - **Why**: the trigger, in one sentence.
-- **Evidence**: links to the failing `check.md` or `review-*.md` files, with the key lines quoted.
-- **To unblock**: what the human should do, then `/factory resume KEY`.
+- **Evidence**: links to the failing `check.md` or `review-*.md` files, with the key lines quoted. For a blocker stop, each open blocker's key, summary, status, and assignee.
+- **To unblock**: what the human should do, then `/factory resume KEY`. For a blocker stop: wait for or close the blockers, or override.
 
 Set `status: needs-human` and use the one-line `reason` from **Why**.
 
-`resume` deletes `needs-human.md`, sets status back to `active`, and continues:
+`resume` runs the blocker gate first and stops again if the job is still blocked. Otherwise it deletes `needs-human.md`, sets status back to `active`, and continues:
+- a blocker stop at intake continues intake from the worktree step
 - a spec that is still in progress resumes grilling from `spec-notes.md`
 - a blocked check runs check again
 - a check or review limit resets `checkRetries` and `reviews`, then goes to implement
