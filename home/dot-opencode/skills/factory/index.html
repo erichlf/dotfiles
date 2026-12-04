@@ -35,6 +35,7 @@
 <script>
 const STAGES = ["intake", "spec", "plan", "implement", "check", "review", "peer-review", "done"];
 const FILES = ["needs-human.md", "intake.md", "spec-notes.md", "spec.md", "plan.md", "check.md", "pr.md"];
+const JIRA = "https://mmodal.atlassian.net/browse/";
 let jobs = [], openKey = null;
 
 const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
@@ -63,9 +64,10 @@ function card(j) {
   const rounds = (j.reviews || []).map(r =>
     `<div class="round">${r.map(c => `<span class="chip ${c.verdict || ""}" title="${c.reviewer}: ${c.verdict || "pending"}${c.model ? " · " + c.model.split("/").pop() : ""}">${c.reviewer}</span>`).join("")}</div>`).join("");
   return `<div class="card ${j.status}" onclick="openJob('${j.key}')">
-    <div class="key">${j.key}</div><div>${esc(j.title || "")}</div>
+    <div class="key"><a href="${JIRA}${j.key}" target="_blank" onclick="event.stopPropagation()">${j.key}</a></div><div>${esc(j.title || "")}</div>
     <div class="meta">${(j.repo || "").split("/").pop()}${j.parent ? " · ↑" + j.parent : ""}</div>
-    ${rounds}${j.peerRound ? `<span class="tag">PR r${j.peerRound + 1}</span>` : ""}${j.status === "needs-human" ? `<div class="reason">${esc(j.reason || "needs human")}</div>` : ""}
+    ${rounds}${j.pr ? `<a class="tag" href="${j.pr}" target="_blank" onclick="event.stopPropagation()">PR r${(j.peerRound || 0) + 1}</a>`
+      : j.peerRound ? `<span class="tag">PR r${j.peerRound + 1}</span>` : ""}${j.status === "needs-human" ? `<div class="reason">${esc(j.reason || "needs human")}</div>` : ""}
   </div>`;
 }
 
@@ -87,7 +89,7 @@ async function openJob(key, file) {
   const panel = document.getElementById("panel");
   panel.style.display = "block";
   panel.innerHTML = `<nav><a onclick="closeJob()">✕</a>${found.map(f => `<a onclick="openJob('${key}','${f}')">${f}</a>`).join("")}</nav>
-    <h2>${key}${j.pr ? ` · <a href="${j.pr}">PR</a>` : ""}</h2>${md(text)}`;
+    <h2><a href="${JIRA}${key}" target="_blank">${key}</a>${j.pr ? ` · <a href="${j.pr}" target="_blank">PR</a>` : ""}</h2>${md(text)}`;
 }
 
 function closeJob() { openKey = null; document.getElementById("panel").style.display = "none"; }
