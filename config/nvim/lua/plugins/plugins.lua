@@ -84,16 +84,10 @@ return {
     opts = {},
   },
 
-  -- markdown
-  {
-    "MeanderingProgrammer/markdown.nvim",
-    main = "render-markdown",
-    opts = {},
-    dependencies = {
-      "nvim-treesitter/nvim-treesitter",
-      "nvim-tree/nvim-web-devicons",
-    },
-  },
+  -- markdown rendering is provided by the LazyVim lang.markdown extra
+  -- (MeanderingProgrammer/render-markdown.nvim). Do not add a second spec for
+  -- this plugin under its new name (markdown.nvim): both checkouts provide the
+  -- same `render-markdown` Lua modules, which results in a broken mix of files.
 
   -- obsidian
   {
