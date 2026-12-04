@@ -87,9 +87,18 @@ At intake, check every effective model ID with the OpenCode models lookup. If an
 
 **Dashboard.** Copy `index.html` from this skill's directory to `~/.factory/` if it is missing or different. If `curl -s localhost:8765` fails, start `python3 -m http.server 8765 -d ~/.factory` in the background. Print `http://localhost:8765`.
 
-**Intake.** Load the `jira` skill and read the ticket. Record the repo (`git rev-parse --show-toplevel`). Pick the base branch: `develop` if it exists (locally or on `origin`), otherwise `main`. Record it as `base` in `state.json`. Add `.worktrees/` to `.git/info/exclude`, then `git worktree add .worktrees/KEY -b KEY-slug <base>`. Write `intake.md` (ticket summary, description, acceptance criteria). Move the ticket to `status.start`. Add KEY to `jobs.json`.
+**Intake.** Load the `jira` skill and read the ticket. Record the repo (`git rev-parse --show-toplevel`). Pick the base branch: `develop` if it exists (locally or on `origin`), otherwise `main`. Record it as `base` in `state.json`. Add `.worktrees/` to `.git/info/exclude`, then `git worktree add .worktrees/KEY -b KEY-slug <base>`. Write `intake.md` (ticket summary, description, acceptance criteria, comments). Move the ticket to `status.start`. Add KEY to `jobs.json`.
 
-**Spec.** Load `grill-me` and grill the user about the ticket. Append settled answers to `spec-notes.md` as you go, so a stopped session can resume. When the frontier is empty, write `spec.md` (goal, scope, out of scope, acceptance criteria, open questions). Show it to the user and ask for approval. After approval, post the spec text as a Jira comment.
+Read every ticket comment in order. In `intake.md`, add a `## Comments` section with each comment's author, date, and full text, untruncated; link attachments rather than downloading them. Leave out the factory's own comments (spec, plan, PR link, rework) and list them on one "prior factory activity" line. A triage comment starts with `**Triage: <verdict>**`. Summarise the latest one at the top of the section.
+
+Before creating the worktree, check the triage gate:
+- A ticket needs triage if its issue type is `Bug`, or any of its `future` or `active` sprints has "triage" in its name (case-insensitive). Find the Sprint field by its name "Sprint" in the full issue view; the ID varies by site (e.g. `customfield_10320`).
+- If it needs triage and has no triage comment, stop with needs-human and suggest `/triage KEY`. Do not run triage yourself.
+- If the latest verdict is not `ready`, stop with needs-human and name the verdict. If human comments came after that verdict, show the verdict with those comments and ask whether to proceed instead.
+- The user can override either stop in session. Record the override in `intake.md`.
+- A `ready` verdict wins over a triage sprint. Note in `intake.md` that the ticket is still in that sprint.
+
+**Spec.** Load `grill-me` and grill the user about the ticket. Use triage findings from `intake.md` (affected code, root cause, approach) as recommended answers to confirm, not as settled facts. Append settled answers to `spec-notes.md` as you go, so a stopped session can resume. When the frontier is empty, write `spec.md` (goal, scope, out of scope, acceptance criteria, open questions). Show it to the user and ask for approval. After approval, post the spec text as a Jira comment.
 
 **Concurrency gate.** Count jobs in `jobs.json` with `status: active` past spec (`in-peer-review` jobs do not count). If the count is at or above `concurrency`, set this job to `queued` and stop. `/factory next` picks it up later.
 
