@@ -27,12 +27,10 @@ if ! zgenom saved; then
     zgenom ohmyzsh plugins/emacs
     zgenom ohmyzsh plugins/fzf
     zgenom ohmyzsh plugins/git
-    zgenom ohmyzsh plugins/git
     zgenom ohmyzsh plugins/man
     zgenom ohmyzsh plugins/pass
     zgenom ohmyzsh plugins/rsync
     zgenom ohmyzsh plugins/safe-paste
-    zgenom ohmyzsh plugins/sudo
     zgenom ohmyzsh plugins/sudo
     zgenom ohmyzsh plugins/ubuntu
     zgenom ohmyzsh plugins/web-search
