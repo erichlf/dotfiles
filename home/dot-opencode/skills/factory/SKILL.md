@@ -132,7 +132,7 @@ If the user leaves without answering, park it.
 
 **Rework** (`/factory rework KEY ["notes"]`). Increment `peerRound`. Pull unresolved review threads and comments with `gh pr view --comments` and `gh api` (review comments), then write `peer-review-rN.md`, starting with the user's notes. Sort each comment as **fix**, **reply** (a question, or an overruled nit, with a drafted reply), or **ask human** (ambiguous, conflicting, out of `spec.md` scope, or against a decision made in spec). Treat anything uncertain as ask human. Show the user the sorted list and ask about every ask-human item in this session, then record the answers in the file. If the user leaves without answering, stop with needs-human. If the scope truly changed, suggest `respec`. Then take a concurrency slot (queue if none is free), set `reviewStart` to the next review round, and go to implement.
 
-**Rework push.** No escalation gate, and do not ask for reviewers again. Push to the same branch and PR. Post a PR comment summarising what changed, then post the drafted replies on their threads. Add a Jira comment "Rework round N: <summary>" without changing status. Set status back to `in-peer-review`, then run `/factory next`.
+**Rework push.** No escalation gate, and do not ask for reviewers again. Push to the same branch and PR. Post a PR comment summarising what changed, then post the drafted replies on their threads. Do not comment on or change the Jira ticket. Set status back to `in-peer-review`, then run `/factory next`.
 
 **Done** (`/factory done KEY`). Set status to `done`. If the PR is merged (`gh pr view --json state`), remove the worktree and branch. Do not change the Jira status.
 
