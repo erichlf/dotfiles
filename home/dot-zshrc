@@ -8,7 +8,7 @@ source "${HOME}/.zgenom/zgenom.zsh"
 # if the init scipt doesn't exist
 if ! zgenom saved; then
     # check for zgenom and plugin updates every 7 days (adds no startup cost)
-    zgenom autoupdate
+    zgenom autoupdate --silent
 
     zgenom ohmyzsh
 
