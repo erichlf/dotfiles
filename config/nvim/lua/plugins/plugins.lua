@@ -89,23 +89,6 @@ return {
   -- this plugin under its new name (markdown.nvim): both checkouts provide the
   -- same `render-markdown` Lua modules, which results in a broken mix of files.
 
-  -- obsidian
-  {
-    "obsidian-nvim/obsidian.nvim",
-    version = "*", -- use latest release, remove to use latest commit
-    ---@module 'obsidian'
-    ---@type obsidian.config
-    opts = {
-      legacy_commands = false, -- this will be removed in 4.0.0
-      workspaces = {
-        {
-          name = "work",
-          path = "/mnt/c/Users/HGBIZR4/notes",
-        },
-      },
-    },
-  },
-
   -- python
   {
     "nvim-neotest/neotest",
