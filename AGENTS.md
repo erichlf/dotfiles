@@ -26,5 +26,6 @@ Personal dotfiles plus a manifest-driven installer. See `README.md` for the full
 ## Commits
 
 - Conventional commits with a scope: `feat(opencode): ...`, `fix(zsh): ...`, `chore(nvim): ...`. Lowercase, imperative, no trailing period.
+- Use the `skills` scope for changes under `home/dot-opencode/skills/`, e.g. `fix(skills): ...`. Keep `opencode` for other OpenCode config.
 - Commits are GPG-signed. If signing times out, ask the user to unlock their key; do not use `--no-gpg-sign` unless they say so.
 - Only commit when asked.
