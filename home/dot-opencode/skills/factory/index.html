@@ -11,6 +11,8 @@
   .board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; padding: 0 20px 20px; }
   .col h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #777; margin: 0 0 8px; }
   .card { background: #1c1c20; border: 1px solid #2c2c32; border-radius: 6px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
+  .prline { display: flex; align-items: center; }
+  .ci { margin-left: auto; margin-top: 6px; font-size: 13px; text-decoration: none; }
   .card.needs-human { border: 2px solid #e5484d; background: #2a1517; }
   .card.queued { opacity: .6; }
   .card.in-peer-review { border-color: #3b6fd4; }
@@ -38,6 +40,7 @@ const FILES = ["needs-human.md", "intake.md", "spec-notes.md", "spec.md", "plan.
 const JIRA = "https://mmodal.atlassian.net/browse/";
 let jobs = [], openKey = null;
 
+const CI_ICON = { passing: "✅", failing: "❌", running: "🟡", none: "⚪", unknown: "❔" };
 const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 
 function md(src) {
@@ -57,23 +60,52 @@ async function load() {
   const keys = await fetch("jobs.json", { cache: "no-store" }).then(r => r.json()).catch(() => []);
   jobs = (await Promise.all(keys.map(k =>
     fetch(`jobs/${k}/state.json`, { cache: "no-store" }).then(r => r.json()).catch(() => null)))).filter(Boolean);
+  await Promise.all(jobs.filter(j => j.pr && (j.stage === "peer-review" || j.status === "done")).map(async j => {
+    j.ci = await fetch(`jobs/${j.key}/ci.json`, { cache: "no-store" }).then(r => r.json()).catch(() => null);
+  }));
   render();
 }
 
 function card(j) {
   const rounds = (j.reviews || []).map(r =>
     `<div class="round">${r.map(c => `<span class="chip ${c.verdict || ""}" title="${c.reviewer}: ${c.verdict || "pending"}${c.model ? " · " + c.model.split("/").pop() : ""}">${c.reviewer}</span>`).join("")}</div>`).join("");
+  const ci = j.ci && CI_ICON[j.ci.state];
+  const ciTitle = j.ci ? esc(`Jenkins: ${j.ci.state}${j.ci.reason ? " · " + j.ci.reason : ""}`).replace(/"/g, "&quot;") : "";
+  const badge = !ci ? "" : j.ci.url
+    ? `<a class="ci" href="${j.ci.url}" target="_blank" title="${ciTitle}" onclick="event.stopPropagation()">${ci}</a>`
+    : `<span class="ci" title="${ciTitle}">${ci}</span>`;
   return `<div class="card ${j.status}" onclick="openJob('${j.key}')">
     <div class="key"><a href="${JIRA}${j.key}" target="_blank" onclick="event.stopPropagation()">${j.key}</a></div><div>${esc(j.title || "")}</div>
     <div class="meta">${(j.repo || "").split("/").pop()}${j.parent ? " · ↑" + j.parent : ""}</div>
-    ${rounds}${j.pr ? `<a class="tag" href="${j.pr}" target="_blank" onclick="event.stopPropagation()">PR r${(j.peerRound || 0) + 1}</a>`
-      : j.peerRound ? `<span class="tag">PR r${j.peerRound + 1}</span>` : ""}${j.status === "needs-human" ? `<div class="reason">${esc(j.reason || "needs human")}</div>` : ""}
+    ${rounds}<div class="prline">${j.pr ? `<a class="tag" href="${j.pr}" target="_blank" onclick="event.stopPropagation()">PR r${(j.peerRound || 0) + 1}</a>`
+      : j.peerRound ? `<span class="tag">PR r${j.peerRound + 1}</span>` : ""}${badge}</div>${j.status === "needs-human" ? `<div class="reason">${esc(j.reason || "needs human")}</div>` : ""}
   </div>`;
 }
 
+const cardEls = new Map();
 function render() {
-  document.getElementById("board").innerHTML = STAGES.map(s =>
-    `<div class="col"><h3>${s}</h3>${jobs.filter(j => (j.status === "done" ? "done" : j.stage) === s).map(card).join("")}</div>`).join("");
+  const board = document.getElementById("board");
+  if (!board.children.length) board.innerHTML = STAGES.map(s => `<div class="col"><h3>${s}</h3></div>`).join("");
+  const seen = new Set();
+  STAGES.forEach((s, i) => {
+    const col = board.children[i];
+    let prev = col.firstElementChild;
+    for (const j of jobs.filter(j => (j.status === "done" ? "done" : j.stage) === s)) {
+      const html = card(j);
+      let c = cardEls.get(j.key);
+      if (!c || c.html !== html) {
+        const el = document.createElement("template");
+        el.innerHTML = html.trim();
+        if (c) c.el.remove();
+        c = { html, el: el.content.firstElementChild };
+        cardEls.set(j.key, c);
+      }
+      if (prev.nextElementSibling !== c.el) prev.after(c.el);
+      prev = c.el;
+      seen.add(j.key);
+    }
+  });
+  for (const [k, c] of cardEls) if (!seen.has(k)) { c.el.remove(); cardEls.delete(k); }
 }
 
 async function openJob(key, file) {
