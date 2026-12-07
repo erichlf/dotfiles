@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Poll GitHub for a factory job's Jenkins result and write ~/.factory/jobs/KEY/ci.json.
 
-Usage: ci-poll.py KEY [--once]
+Usage: ci-poll.py KEY [--once | --wait]
   --once  fetch a single time, write ci.json, print the state, and exit.
+  --wait  poll in the foreground until final or timed out, print the state, and exit.
 """
 import json, os, re, signal, subprocess, sys, time
 from datetime import datetime, timezone
 
 FACTORY = os.path.expanduser("~/.factory")
 INTERVAL = 60
-FINAL = {"passing", "failing"}
+FINAL = {"passing", "failing", "skipped"}
 
 
 def read_json(path, default):
@@ -56,17 +57,37 @@ def fetch(pr, pattern):
     return {**result, "state": state, "url": pick.get("detailsUrl") or pick.get("targetUrl")}
 
 
+def per_repo(value, repo, fallback):
+    if isinstance(value, dict):
+        return value[repo] if repo in value else value.get("default", fallback)
+    return value
+
+
+def deadline_for(state, minutes):
+    try:
+        pushed = datetime.strptime(state["pushedAt"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+    except (KeyError, TypeError, ValueError):
+        pushed = time.time()
+    return pushed + 60 * minutes
+
+
 def main():
     args = sys.argv[1:]
     if not args:
         sys.exit(__doc__)
-    key, once = args[0], "--once" in args
+    key, once, wait = args[0], "--once" in args, "--wait" in args
     job_dir = os.path.join(FACTORY, "jobs", key)
-    pr = read_json(os.path.join(job_dir, "state.json"), {}).get("pr")
+    state = read_json(os.path.join(job_dir, "state.json"), {})
+    pr = state.get("pr")
     if not pr:
         sys.exit(f"{key}: no PR in state.json")
     config = read_json(os.path.join(FACTORY, "config.json"), {})
-    pattern = config.get("ciContextPattern", "jenkins")
+    pattern = per_repo(config.get("ciContextPattern", "jenkins"), state.get("repo"), "jenkins")
+    if pattern is None:
+        write_ci(job_dir, {"state": "skipped"})
+        if once or wait:
+            print("skipped")
+        return
 
     if once:
         result = fetch(pr, pattern)
@@ -75,14 +96,15 @@ def main():
         return
 
     pid_file = os.path.join(job_dir, "ci-poll.pid")
-    try:
-        os.kill(int(open(pid_file).read()), signal.SIGTERM)
-    except (OSError, ValueError):
-        pass
-    with open(pid_file, "w") as f:
-        f.write(str(os.getpid()))
+    if not wait:
+        try:
+            os.kill(int(open(pid_file).read()), signal.SIGTERM)
+        except (OSError, ValueError):
+            pass
+        with open(pid_file, "w") as f:
+            f.write(str(os.getpid()))
 
-    deadline = time.time() + 60 * config.get("ciTimeoutMinutes", 120)
+    deadline = deadline_for(state, config.get("ciTimeoutMinutes", 120))
     try:
         while True:
             result = fetch(pr, pattern)
@@ -93,8 +115,10 @@ def main():
                 break
             time.sleep(INTERVAL)
     finally:
-        if read_json(pid_file, None) == os.getpid():
+        if not wait and read_json(pid_file, None) == os.getpid():
             os.remove(pid_file)
+    if wait:
+        print(result["state"])
 
 
 if __name__ == "__main__":

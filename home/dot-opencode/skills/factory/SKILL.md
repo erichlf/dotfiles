@@ -23,11 +23,11 @@ You run as the `foreman` agent (Opus 5.5) and do intake, spec, and peer review y
 | `/factory respec KEY` | Reopen the spec, then rerun everything after it |
 | `/factory next` | Take the oldest `queued` job, if under the concurrency limit (see Blocker gate) |
 | `/factory rework KEY ["notes"]` | Peer review has comments: address them and update the PR |
-| `/factory done KEY [--force]` | Peer review is complete: finish the job (`--force` skips the Jenkins gate) |
+| `/factory done KEY` | Peer review is complete: merge the PR, move the ticket on, and finish the job |
 | `/factory dashboard` | Start the dashboard and print its URL |
 | `/factory clean KEY` | Remove the worktree and branch of a finished job |
 
-Every command starts the dashboard first if it is not already running.
+Every command starts the dashboard first if it is not already running. Every command that takes a KEY then runs **PR sync** for that job only (see below); commands without a KEY sync nothing.
 
 ## Files
 
@@ -49,9 +49,14 @@ Create `config.json` with these defaults if it is missing:
 ```json
 {
   "concurrency": 1,
-  "status": {"start": "In Development", "review": "Code review"},
+  "status": {
+    "start": "In Development",
+    "review": "Code review",
+    "done": {"Story": "Resolved", "Defect": "Resolved", "Task": "Closed"}
+  },
   "reviewers": {},
-  "ciContextPattern": "jenkins",
+  "mergeMethod": {"default": "squash"},
+  "ciContextPattern": {"default": "jenkins"},
   "ciTimeoutMinutes": 120,
   "blockingLinks": [
     {"name": "Blockers", "direction": "inward"},
@@ -77,9 +82,12 @@ Create `config.json` with these defaults if it is missing:
   "reason": null, "checkRetries": 0,
   "reviews": [[{"reviewer": "correctness", "verdict": "fail"}, {"reviewer": "security", "verdict": null}]],
   "models": {"implement": "github-copilot/claude-opus-5.5"},
-  "pr": null, "peerRound": 0, "reviewStart": 0, "blockerOverrides": [], "updated": "2026-12-03T10:00:00Z"
+  "pr": null, "pushedAt": null, "mergedAt": null, "mergeSha": null,
+  "peerRound": 0, "reviewStart": 0, "autoReworks": 0, "blockerOverrides": [], "updated": "2026-12-03T10:00:00Z"
 }
 ```
+
+`mergeMethod` and `ciContextPattern` are keyed by repo path with a `default` fallback; a plain string applies to every repo. `mergeMethod` is `squash`, `merge`, or `rebase`. A `ciContextPattern` of `null` for a repo means it has no Jenkins and the Jenkins gate is skipped. `status.done` maps Jira issue type to the target status after code review.
 
 Each review chip also records its `model`. `status` is one of `active`, `queued`, `needs-human`, `in-peer-review`, or `done`. Write `state.json` every time the stage, status, or a verdict changes. The dashboard only shows what has been written.
 
@@ -131,15 +139,24 @@ If the user leaves without answering, park it.
 
 **Review.** Three parallel subagents load `review`, each with one focus: `correctness`, `security`, and `maintainability`. They review `git diff <base>...HEAD` against `spec.md`, and each writes `review-rN-<focus>.md` ending in `PASS` or `FAIL`. Fill in each chip as its verdict lands. Round numbers keep counting up across the job (`reviews` is never cleared), but the limit counts only rounds since `reviewStart`. If any review fails in the first round of a pass, go back to implement (check runs again). If any fails in the second, stop with needs-human. After a passing round, go to peer review, or to **Rework push** if `peerRound` > 0.
 
-**Peer review.** Ask the human first if **any** of these is true: review needed round 2, the diff touches auth, secrets, CI, or infrastructure, the diff is over 100 changed lines excluding unit test files (count with `git diff --numstat <base>...HEAD`, skipping test paths such as `test/`, `tests/`, `__tests__/`, `*_test.*`, `*.test.*`, `*.spec.*`, `*Test.java`, `*Tests.cs`), or `spec.md` has open questions. To ask, stop with needs-human and name the trigger. Otherwise, load `pr` and write `pr.md`. Ask the user who should review the PR with the question tool. Offer the reviewers last used for this repo from `config.json` `reviewers[repo]` as one option, labelled by name, e.g. "Jane Doe (jdoe123), John Smith (jsmith9) (default)"; the user can type others instead. Typed reviewers can be GitHub usernames, team slugs (`org/team`), or people's names; resolve a name to a GitHub login via Jira and GitHub and have the user confirm the match. Save the answer to `reviewers[repo]` as a list where each person is `{"login": "jdoe123", "name": "Jane Doe", "jiraAccountId": "..."}` and each team is a plain slug string. Fill `name` and `jiraAccountId` from the matching Jira user, falling back to the GitHub profile name (`gh api users/<login> --jq .name`), and ask the user if both are empty. Upgrade any legacy plain-login person entries the same way when they are used. Never refresh a stored name. Push the branch, run `gh pr create --base <base> --body-file pr.md --reviewer <logins and team slugs> --assignee @me`, and store the URL in `pr`. Move the ticket to `status.review`. That transition has a required reviewer field: fill it with the stored `jiraAccountId`s, matching and saving any that are missing, and ask the user if a match is unclear. Then post a Jira comment with the PR link. Start the CI poller (see CI). Set status to `in-peer-review`, then run `/factory next`. The job waits until the user runs `rework` or `done`.
+**Peer review.** Ask the human first if **any** of these is true: review needed round 2, the diff touches auth, secrets, CI, or infrastructure, the diff is over 100 changed lines excluding unit test files (count with `git diff --numstat <base>...HEAD`, skipping test paths such as `test/`, `tests/`, `__tests__/`, `*_test.*`, `*.test.*`, `*.spec.*`, `*Test.java`, `*Tests.cs`), or `spec.md` has open questions. To ask, stop with needs-human and name the trigger. Otherwise, load `pr` and write `pr.md`. Ask the user who should review the PR with the question tool. Offer the reviewers last used for this repo from `config.json` `reviewers[repo]` as one option, labelled by name, e.g. "Jane Doe (jdoe123), John Smith (jsmith9) (default)"; the user can type others instead. Typed reviewers can be GitHub usernames, team slugs (`org/team`), or people's names; resolve a name to a GitHub login via Jira and GitHub and have the user confirm the match. Save the answer to `reviewers[repo]` as a list where each person is `{"login": "jdoe123", "name": "Jane Doe", "jiraAccountId": "..."}` and each team is a plain slug string. Fill `name` and `jiraAccountId` from the matching Jira user, falling back to the GitHub profile name (`gh api users/<login> --jq .name`), and ask the user if both are empty. Upgrade any legacy plain-login person entries the same way when they are used. Never refresh a stored name. Push the branch, set `pushedAt`, run `gh pr create --base <base> --body-file pr.md --reviewer <logins and team slugs> --assignee @me`, and store the URL in `pr`. Move the ticket to `status.review`. That transition has a required reviewer field: fill it with the stored `jiraAccountId`s, matching and saving any that are missing, and ask the user if a match is unclear. Then post a Jira comment with the PR link. Start the CI poller (see CI). Set status to `in-peer-review`, then run `/factory next`. The job waits until the user runs `rework` or `done`.
 
 **Rework** (`/factory rework KEY ["notes"]`). Increment `peerRound`. Pull unresolved review threads and comments with `gh pr view --comments` and `gh api` (review comments), then write `peer-review-rN.md`, starting with the user's notes. Sort each comment as **fix**, **reply** (a question, or an overruled nit, with a drafted reply), or **ask human** (ambiguous, conflicting, out of `spec.md` scope, or against a decision made in spec). Treat anything uncertain as ask human. Show the user the sorted list and ask about every ask-human item in this session, then record the answers in the file. If the user leaves without answering, stop with needs-human. If the scope truly changed, suggest `respec`. Then take a concurrency slot (queue if none is free), set `reviewStart` to the next review round, and go to implement.
 
-**Rework push.** No escalation gate, and do not ask for reviewers again. Push to the same branch and PR. Post a PR comment summarising what changed, then post the drafted replies on their threads. Do not comment on or change the Jira ticket. Start the CI poller again (see CI). Set status back to `in-peer-review`, then run `/factory next`.
+**Rework push.** No escalation gate, and do not ask for reviewers again. Push to the same branch and PR (a normal push, never a force-push) and set `pushedAt`. Post a PR comment summarising what changed, then post the drafted replies on their threads. Do not comment on or change the Jira ticket. Start the CI poller again (see CI). Set status back to `in-peer-review`, clear `reason`, then run `/factory next`.
 
-**CI.** After every push to the PR, start `nohup python3 <this skill's directory>/ci-poll.py KEY >/dev/null 2>&1 &`. It kills any earlier poller for the job, then checks the PR's latest commit on GitHub every 60 seconds. Only checks whose name matches `config.json` `ciContextPattern` (case-insensitive regex) count. It writes `ci.json` as `{state, sha, url, checkedAt, reason?}`, where `state` is `passing`, `failing`, `running`, `none` (no matching check yet), or `unknown` (GitHub unreachable, or no final result after `ciTimeoutMinutes`). It exits on `passing`, `failing`, or the timeout. The dashboard shows `ci.json` as an icon on peer-review and done cards, linked to the build.
+**Auto rework** (started by done when the PR cannot merge). If `autoReworks` is already 2, stop with needs-human and set `reason` to "PR still unmergeable after 2 auto reworks". Otherwise increment `autoReworks` and `peerRound`, and write `peer-review-rN.md` with the single fix item "merge `origin/<base>` into the branch and resolve conflicts". Do not pull PR comments. Run `notify-send "factory: KEY" "PR not mergeable (<mergeStateStatus>), auto rework started"` and set `reason` to "auto rework: <mergeStateStatus>" (the dashboard shows it as a badge). Then take a concurrency slot (queue if none is free), set `reviewStart` to the next review round, and go to implement. Brief implement to `git fetch` and `git merge origin/<base>`, never rebase. The job then runs check, review, and rework push as usual, and waits in peer review for the user to run `done` again.
 
-**Done** (`/factory done KEY [--force]`). Unless `--force` is given, run `python3 <this skill's directory>/ci-poll.py KEY --once` for a live result. If it prints anything other than `passing`, stop with needs-human and set `reason` to "Jenkins <state> on PR" (append `ci.json` `reason` if present). With `--force`, skip the check and add a line to `pr.md` noting the override. Then set status to `done`. If the PR is merged (`gh pr view --json state`), remove the worktree and branch. Do not change the Jira status.
+**CI.** After every push to the PR, start `nohup python3 <this skill's directory>/ci-poll.py KEY >/dev/null 2>&1 &`. It kills any earlier poller for the job, then checks the PR's latest commit on GitHub every 60 seconds. Only checks whose name matches the repo's `ciContextPattern` (case-insensitive regex) count. It writes `ci.json` as `{state, sha, url, checkedAt, reason?}`, where `state` is `passing`, `failing`, `running`, `none` (no matching check yet), `unknown` (GitHub unreachable, or no final result `ciTimeoutMinutes` after `pushedAt`), or `skipped` (the repo's pattern is `null`). It exits on `passing`, `failing`, `skipped`, or the timeout. The dashboard shows `ci.json` as an icon on peer-review and done cards, linked to the build.
+
+**PR sync.** If the job has a `pr`, run `gh pr view <pr> --json state,mergedAt,mergeCommit` and write GitHub's answer into `state.json`: `mergedAt` and `mergeSha` (`mergeCommit.oid`) when `MERGED`, both `null` otherwise. GitHub is the source of truth and overwrites what `state.json` held. If the state is `CLOSED` (closed without merge), stop with needs-human and set `reason` to "PR closed without merge".
+
+**Done** (`/factory done KEY`). There is no override flag. Each step is safe to rerun; a stop after the merge resumes at the Jira step.
+1. **Jenkins gate.** Skip if `mergedAt` is set. Run `python3 <this skill's directory>/ci-poll.py KEY --wait`. It polls until the result is final or `ciTimeoutMinutes` after `pushedAt` has passed, then prints the state. Continue on `passing` or `skipped`. Otherwise stop with needs-human and set `reason` to "Jenkins <state> on PR" (append `ci.json` `reason` if present). `none` counts as a stop.
+2. **Merge.** Skip if `mergedAt` is set. Read `gh pr view <pr> --json reviewDecision,mergeable,mergeStateStatus`. If `reviewDecision` is not `APPROVED`, stop with needs-human and set `reason` to "PR not approved (<reviewDecision>)". If `mergeable` is `CONFLICTING` or `mergeStateStatus` is `BEHIND` or `DIRTY`, run **Auto rework** and stop here. If the status is still being computed (`UNKNOWN`), wait 10 seconds and read again, up to 3 times, then stop with needs-human. Otherwise run `gh pr merge <pr> --<mergeMethod> --delete-branch`. If it fails, stop with needs-human with the `gh` error as `reason`. Run PR sync to record `mergedAt` and `mergeSha`.
+3. **Jira.** Look up the target status as `status.done[issuetype]`. If the type is missing, ask the user and save the answer to `config.json`; if they leave without answering, stop with needs-human. If the ticket is already at the target, or its status category is Done, skip to step 4; never move a ticket backwards. Otherwise walk the path `status.start` → `status.review` → target, starting from the ticket's current status on that path. For each hop, pick the one transition whose target status is the next status on the path. If none or more than one matches, or the ticket's status is not on the path, stop with needs-human. Stop with needs-human after 5 hops. Fill required fields on a hop: the reviewer field with the stored reviewer `jiraAccountId`s (as in peer review), and Resolution with `Done`. If any other field is required, or it is unclear what to fill, stop with needs-human. A stop here sets `reason` to "merged, Jira transition failed: <detail>".
+4. **Comment.** Post the Jira comment "Merged <PR> as <short mergeSha> into <base>." Skip it if an identical factory comment already exists.
+5. **Finish.** Remove the worktree and the local branch, then set status to `done`.
 
 ## needs-human
 
@@ -157,6 +174,7 @@ Set `status: needs-human` and use the one-line `reason` from **Why**.
 - a check or review limit resets `checkRetries` and `reviews`, then goes to implement
 - a peer-review gate continues with peer review (asking for reviewers, then posting the PR)
 - an unanswered rework asks the open ask-human items again, then continues the rework
-- a Jenkins gate stop at done runs done again
+- a Jenkins, approval, merge, or Jira stop at done runs done again
+- a "PR closed without merge" stop: the user reopens the PR first, or abandons the job with `/factory clean KEY`
 
 `respec` grills again starting from the existing `spec.md`, clears the plan and reviews, then continues from plan.

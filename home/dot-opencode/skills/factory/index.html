@@ -17,7 +17,9 @@
   .card.queued { opacity: .6; }
   .card.in-peer-review { border-color: #3b6fd4; }
   .tag { display: inline-block; font-size: 11px; color: #6ea8fe; border: 1px solid #3b6fd4; border-radius: 4px; padding: 0 4px; margin-top: 6px; }
-  .key { font-weight: 600; }
+  .key { font-weight: 600; display: flex; align-items: center; }
+  .merged { margin-left: auto; font-size: 11px; font-weight: 400; color: #fff; background: #8957e5; border-radius: 4px; padding: 0 5px; text-decoration: none; }
+  .auto { display: inline-block; font-size: 11px; color: #e5a50a; border: 1px solid #e5a50a; border-radius: 4px; padding: 0 4px; margin-top: 6px; }
   .meta { color: #777; font-size: 12px; }
   .reason { color: #ff6b6f; font-size: 12px; margin-top: 4px; }
   .round { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
@@ -41,7 +43,7 @@ const FILES = ["needs-human.md", "intake.md", "spec-notes.md", "spec.md", "plan.
 const JIRA = "https://mmodal.atlassian.net/browse/";
 let jobs = [], openKey = null;
 
-const CI_ICON = { passing: "✅", failing: "❌", running: "🟡", none: "⚪", unknown: "❔" };
+const CI_ICON = { passing: "✅", failing: "❌", running: "🟡", none: "⚪", unknown: "❔", skipped: "➖" };
 const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 
 function md(src) {
@@ -75,11 +77,16 @@ function card(j) {
   const badge = !ci ? "" : j.ci.url
     ? `<a class="ci" href="${j.ci.url}" target="_blank" title="${ciTitle}" onclick="event.stopPropagation()">${ci}</a>`
     : `<span class="ci" title="${ciTitle}">${ci}</span>`;
+  const merged = j.mergedAt && j.pr
+    ? `<a class="merged" href="${j.pr}" target="_blank" title="${esc(`${(j.mergeSha || "").slice(0, 7)} · ${j.mergedAt.slice(0, 10)}`)}" onclick="event.stopPropagation()">✔ merged</a>`
+    : "";
+  const auto = j.status !== "needs-human" && (j.reason || "").startsWith("auto rework")
+    ? `<span class="auto" title="${esc(j.reason)}">auto rework</span>` : "";
   return `<div class="card ${j.status}" onclick="openJob('${j.key}')">
-    <div class="key"><a href="${JIRA}${j.key}" target="_blank" onclick="event.stopPropagation()">${j.key}</a></div><div>${esc(j.title || "")}</div>
+    <div class="key"><a href="${JIRA}${j.key}" target="_blank" onclick="event.stopPropagation()">${j.key}</a>${merged}</div><div>${esc(j.title || "")}</div>
     <div class="meta">${(j.repo || "").split("/").pop()}${j.parent ? " · ↑" + j.parent : ""}</div>
-    ${rounds}<div class="prline">${j.pr ? `<a class="tag" href="${j.pr}" target="_blank" onclick="event.stopPropagation()">PR r${(j.peerRound || 0) + 1}</a>`
-      : j.peerRound ? `<span class="tag">PR r${j.peerRound + 1}</span>` : ""}${badge}</div>${j.status === "needs-human" ? `<div class="reason">${esc(j.reason || "needs human")}</div>` : ""}
+    ${rounds}<div class="prline">${merged ? "" : j.pr ? `<a class="tag" href="${j.pr}" target="_blank" onclick="event.stopPropagation()">PR r${(j.peerRound || 0) + 1}</a>`
+      : j.peerRound ? `<span class="tag">PR r${j.peerRound + 1}</span>` : ""}${auto}${badge}</div>${j.status === "needs-human" ? `<div class="reason">${esc(j.reason || "needs human")}</div>` : ""}
   </div>`;
 }
 
