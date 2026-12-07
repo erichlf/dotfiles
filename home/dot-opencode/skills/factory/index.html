@@ -60,11 +60,12 @@ function md(src) {
 }
 
 async function load() {
+  const prevCi = Object.fromEntries(jobs.map(j => [j.key, j.ci]));
   const keys = await fetch("jobs.json", { cache: "no-store" }).then(r => r.json()).catch(() => []);
   jobs = (await Promise.all(keys.map(k =>
     fetch(`jobs/${k}/state.json`, { cache: "no-store" }).then(r => r.json()).catch(() => null)))).filter(Boolean);
   await Promise.all(jobs.filter(j => j.pr && (j.stage === "peer-review" || j.status === "done")).map(async j => {
-    j.ci = await fetch(`jobs/${j.key}/ci.json`, { cache: "no-store" }).then(r => r.json()).catch(() => null);
+    j.ci = await fetch(`jobs/${j.key}/ci.json`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => prevCi[j.key] ?? null);
   }));
   render();
 }
