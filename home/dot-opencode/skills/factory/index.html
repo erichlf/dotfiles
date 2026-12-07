@@ -36,6 +36,7 @@
 <div id="panel"></div>
 <script>
 const STAGES = ["intake", "spec", "plan", "implement", "check", "review", "peer-review", "done"];
+const LABELS = { review: "internal review" };
 const FILES = ["needs-human.md", "intake.md", "spec-notes.md", "spec.md", "plan.md", "check.md", "pr.md"];
 const JIRA = "https://mmodal.atlassian.net/browse/";
 let jobs = [], openKey = null;
@@ -85,7 +86,7 @@ function card(j) {
 const cardEls = new Map();
 function render() {
   const board = document.getElementById("board");
-  if (!board.children.length) board.innerHTML = STAGES.map(s => `<div class="col"><h3>${s}</h3></div>`).join("");
+  if (!board.children.length) board.innerHTML = STAGES.map(s => `<div class="col"><h3>${LABELS[s] || s}</h3></div>`).join("");
   const seen = new Set();
   STAGES.forEach((s, i) => {
     const col = board.children[i];
