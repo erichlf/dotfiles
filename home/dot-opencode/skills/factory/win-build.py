@@ -6,7 +6,7 @@ Usage: win-build.py KEY ROUND win64|win32 [TEST_FILTER]
 
 Reads repo and branch from ~/.factory/jobs/KEY/state.json and the repo's entry in
 config.json windowsBuild. Fetches the branch from the WSL repo with Windows git,
-builds in <clone>\\.worktrees\\KEY-rROUND, and logs to the job dir as
+builds in <clone>-wt\\KEY-rROUND, and logs to the job dir as
 windows-rROUND-TARGET.log. TEST_FILTER enables tests, using the entry's testCommand
 if set, and passes the filter as testFilterProp ("all" runs the full suite without a
 filter); without it, tests are disabled.
@@ -48,7 +48,7 @@ def git(clone, *args, check=True):
 def remove_worktrees(clone, key, keep=None):
     for line in git(clone, "worktree", "list", "--porcelain").splitlines():
         path = line.removeprefix("worktree ").strip()
-        if line.startswith("worktree ") and re.search(rf"[\\/]\.worktrees[\\/]{re.escape(key)}-r\d+$", path) and path != keep:
+        if line.startswith("worktree ") and re.search(rf"[\\/](\.worktrees|[^\\/]+-wt)[\\/]{re.escape(key)}-r\d+$", path) and path != keep:
             git(clone, "worktree", "remove", "--force", path, check=False)
     git(clone, "worktree", "prune", check=False)
 
@@ -88,12 +88,8 @@ def main():
     if not branch:
         done("BLOCKED", "no branch in state.json")
 
-    exclude = os.path.join(clone_wsl, ".git", "info", "exclude")
-    if ".worktrees/" not in open(exclude).read().split():
-        with open(exclude, "a") as f:
-            f.write("\n.worktrees/\n")
-
-    wt = f"{clone}\\.worktrees\\{key}-r{rnd}"
+    # Outside the clone and with no dot-prefixed directory: hhc.exe (the CHM docs step) drops "\.worktrees" from paths.
+    wt = f"{clone}-wt\\{key}-r{rnd}"
     remove_worktrees(clone, key)
     src = subprocess.run(["wslpath", "-w", state["repo"]], capture_output=True, text=True).stdout.strip()
     git(clone, "fetch", "--force", src, f"+refs/heads/{branch}:refs/heads/factory/{branch}")
