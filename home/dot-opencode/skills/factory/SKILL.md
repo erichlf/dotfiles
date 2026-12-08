@@ -23,7 +23,7 @@ All work happens on the job branch `KEY-slug`, never on `<base>`. Every push nam
 | `/factory KEY [--model stage=model ...] [--windows no\|win64\|win32\|both]` | Start a job for Jira ticket KEY in the current repo |
 | `/factory resume KEY` | Continue a `needs-human` job from where it stopped |
 | `/factory respec KEY` | Reopen the spec, then rerun everything after it |
-| `/factory next` | Take the oldest `queued` job, if under the concurrency limit (see Blocker gate) |
+| `/factory next [KEY]` | Take the `queued` job KEY, or the oldest `queued` job if no KEY is given, if under the concurrency limit (see Blocker gate). Reject a KEY whose job is not `queued` |
 | `/factory rework KEY ["notes"]` | Peer review has comments: address them and update the PR |
 | `/factory done KEY` | Peer review is complete: merge the PR, move the ticket on, and finish the job |
 | `/factory dashboard` | Start the dashboard and print its URL |
@@ -135,8 +135,8 @@ Resolve every intake question (repo, base, gates, stale queued job) and finish i
 
 The blocker gate also runs on `resume` and when `/factory next` picks a queued job. In `next`, if the job is blocked, ask the user to choose:
 - **Override**: add the keys to `blockerOverrides` and start the job.
-- **Skip**: leave it `queued` and try the next queued job.
-- **Park**: stop it with needs-human and try the next queued job.
+- **Skip**: leave it `queued` and try the next queued job (with a KEY, end `next` instead).
+- **Park**: stop it with needs-human and try the next queued job (with a KEY, end `next` instead).
 - **Stop**: end `next`.
 
 If the user leaves without answering, park it.
