@@ -1,170 +1,134 @@
 ---
 name: pr
-description: "Use when writing a PR body."
-metadata:
-  credits:
-    skill: show-me
-    author: Dex Horthy
-    organisation: Humanlayer
-    url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
+description: Describes how to write pull/merge requests. Use when asked to write or edit a pull request or merge request description. This skill is not relevant to commit messages.
 ---
 
-Use this template for writing the PR body:
+# Pull Request + Merge Request Style Guide
 
-```markdown
-## Summary
+## Overview
 
-<diagram, diff-sketch, or tree>
+A good pull request description is a Markdown document that tells the story of the accompanying git diff. It is intended for human consumption and should use plain language, read clearly and be easy to follow.
 
-## Evidence
+## When to Use
 
-- **Before:** <screenshot/output/failing test run>
-  **After:** <screenshot/output/passing test run>
+Use this skill any time you are tasked with creating a pull request on GitHub. The output will be a markdown document that follows the style guide and meets the accompanying verification.
 
-## Merge Danger
+## Structure
 
-**Door:** <one-way or two-way>
+A good pull request tells the story of the change and is intended to add color and context that is not or cannot be conveyed in the source code.
 
-<optional: description>
+It should aim to be concise and use paragraphs and prose where appropriate rather than bullet points to improve readability and tell the story. Bullet points can be used for lists when semantically appropriate.
 
-**Blast Radius:** <one-word description>
+Code examples and diagrams (using mermaid) are preferred over prose to communicate your message.
 
-<optional: potential ramifications of merge>
-```
+It should use the following structure and include a paragraph on each topic.
 
-## Sections
+ 1. Detail the problem the change is solving. Reference issues, PRs or documents if relevant.
+ 2. Explain the solution and how it solves the problem.
+ 3. Explain how the reader can manually verify the change. e.g. give a code example or a command
+    to run locally.
+ 4. Document the testing strategy when applicable.
+ 5. Document any changes to documentation or READMEs that cover the changes.
+ 6. Document any follow up code changes required.
 
-Skip all preambles and keep prose brief. Use the user's domain language from `GLOSSARY.md`.
+Any sections that are not relevant should be omitted.
 
-### Summary
+## Style guide
 
-Pick the smallest view that makes the key point clear.
+It is important to follow these rules when writing a pull request description.
 
-- Show logic or an algorithm as pseudocode:
+### At all times keep the use of language simple. Use plain English
 
-```text
-on(save)
-  if content is unchanged
-    return cached result
-  write new content
-  return fresh result
-```
+**Good**: Clear
 
-- Show runtime control flow as a call tree:
+> We've updated the `readFile()` method to support streaming data so that the caller can read a file without buffering content into memory.
 
-```text
-submitForm
-  createSession
-    persistPrompt
-    launchAgent
-  navigateToSession
-```
+**Bad**: Verbose and technical jargon
 
-- Show UI structure as a component tree, including state and module boundaries that matter:
+> The `readFile()` function has an overload that when used returns a `ReadableStream()` object that emits chunks of `UInt8Array` type that can be used by the caller to stream bytes instead of base64 strings which are held in memory.
 
-```text
-<SessionPage> (apps/example/src/routes/session.tsx)
-  useSessionEvents()
-  <SessionToolbar>
-    <RunSkillButton> (packages/ui)
-```
+### Avoid technical terms or jargon
 
-- Show file responsibility or a broad refactor as a shallow file tree:
+**Good**:
 
-```text
-src/
-├── commands/       # parses user actions
-├── sessions/       # owns session state
-└── transport/      # sends API requests
-```
+> The daemon now flushes pending writes before it tears down the mount.
 
-- Show component interaction, control flow, or data flow with Mermaid:
+**Bad**:
 
-```mermaid
-sequenceDiagram
-    participant User
-    participant UI
-    participant Daemon
-    User->>UI: choose command
-    UI->>Daemon: send expanded prompt
-    Daemon-->>UI: stream result
-```
+> The daemon now performs a synchronous fsync barrier against the underlying inode cache before invoking the FUSE unmount ioctl.
 
-- Use `diff` when the point is what changes and the surrounding shape already exists. Match the diff shape to the topic.
+### Never use acronyms, always use the full word unless it's extremely common like API, RPC or HTTP
 
-For a component change:
+**Good:**
 
-```diff
- <SessionPage>
-   useSessionEvents()
-   <SessionToolbar>
-+    <RunSkillButton />
-   <SessionTimeline>
-+    <SkillResultCard />
-```
+> We've updated the durable object (DO) to use RPC to reduce the time-to-first-byte (TTFB)
 
-For a file-layout change:
+**Bad:**
 
-```diff
- src/
- ├── commands/
-+│   └── show-me.ts       # expands the slash command
- ├── sessions/
--└── transport.ts
-+└── transport/
-+    ├── client.ts
-+    └── stream.ts
-```
+> We've updated the DO to use RPC to reduce TTFB.
 
-For a call-tree or call-stack change:
+### Keep it high level
 
-```diff
- submitForm
-   createSession
-     persistPrompt
-+    expandSkillMention
-     launchAgent
--  navigateToSession
-+  navigateToSession
-+    subscribeToEvents
-```
+Describe what the code cannot. Architecture, design decisions, important trade-offs are the important details. Do not attempt to describe what the code is doing, the code itself can do that.
 
-For a state or control-flow change:
+**Good:**
 
-```diff
- on(save)
--  write content
-+  if content is unchanged
-+    return cached result
-+  write new content
-+  invalidate cache
-```
+> This change extends the same call site to accept a name option. When set, the SDK provisions a named Cloudflare Tunnel under a zone the user controls and binds <name>.<zone> to the local port. Quick and named tunnels share the same entry point, the same TunnelInfo shape (now a discriminated union keyed on name), and the same destroy() semantics
 
-- Show the whole block when most of it is new, when omitted context would hide ownership or order, or when the user needs a copyable target shape:
+**Bad:**
 
-```ts
-function expandSkill(command: string): string {
-  const skillName = command.slice(1);
-  return `use the ${skillName} skill`;
-}
-```
+> This change extends `tunnels.ts` to update the `get()` method to accept a name option `{ name: "bill" }`. When set, the SDK provisions a named Cloudflare Tunnel via `cloudflared` running via `Bun.spawn()` under a zone the user controls and binds <name>.<zone> to the local port. Quick and named tunnels share the same entry point `sandbox.tunnels`, the same `TunnelInfo` shape (now a discriminated union keyed on name `NamedTunnelInfo | QuickTunnelInfo`), and the same destroy() semantics.
 
-#### Guidance
+### Use American English spelling at all times
 
-Place each visual next to the short text it supports. Keep only the calls, files, props, states, and boundaries needed to answer the user's current question or the options to resolve the current discussion point.
+e.g. color instead of colour.
 
-You may use one of these, you may use several, it is unlikely you will use all of them. Use your judgement and don't overwhelm the user.
+### Never refer to agent conversations or chat history when writing plans, documentation or commit/pull requests
 
-### Evidence
+**Good:**
 
-Concrete evidence that the change works. Show a before and after.
+> Further work will be required to update the remaining file methods to support streaming data.
 
-Screenshots are S-tier - when the environment is set up for it and the change is visual.
+**Bad:**
 
-Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
+> Streaming in `writeFile()` will be implemented as part of the P2 plan to update the remaining methods.
 
-### Merge Danger
+### Never reference local files or documents that are not contained within the commit history in the repository
 
-Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
+**Good:**
 
-The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+> Further work will be required to update the remaining file methods to support streaming data.
+
+**Bad:**
+
+> The plan for the `writeFile()` changes as detailed in P2 in PLAN.md
+
+# Markdown
+
+Format the pull request using Github flavored markdown, do not use hard line breaks. Use US English spelling.
+
+ - Use code fences to wrap class, variable names etc when referencing code.
+ - Use `<detail>` elements to hide verbose code examples or log output.
+
+## Anti-Patterns to Avoid
+
+| Anti-Pattern                            | Problem                                                                                             | Fix                                                                                                           |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Including lists of code changes         | The description is always accompanied by a diff there is no need to include a list of file changes. | Remove the list and include any relevant filenames as part of the implementation overview.                    |
+| Overuse of headings                     | Makes the description overly verbose. It is intended to be short and concise.                       | Remove the headings in favor of sequential paragraphs. Use bold characters if a section is absolutely needed. |
+| Referencing agent conversation or files | The reviewer has no context about these conversations so they are irrelevant.                       | Ensure the context is covered in the pull request and the text is comprehensible on it's own.                 |
+
+## Verification
+
+After completing any pull request description:
+
+Review the content and ask "can this be shorter?". Then make it shorter. Do this twice. Use code blocks and diagrams where appropriate to simplify prose.
+
+Finally, ensure the folowing requirements are met:
+
+ - [ ] Code braces are used to wrap code e.g. `req.fetch()` or `MyClass`.
+ - [ ] There are no heading elements in the document.
+ - [ ] There are no lists of file changes in the document.
+ - [ ] There are no references to agent conversation or files in the document.
+ - [ ] There are no references to files that are not part of the git history.
+ - [ ] There are no empty sections, or paragraphs that say nothing useful e.g. "There are no documentation changes"
