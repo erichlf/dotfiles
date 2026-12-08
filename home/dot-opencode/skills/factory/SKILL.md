@@ -38,7 +38,8 @@ Every command starts the dashboard first if it is not already running. Every com
   jobs.json           # ["KEY", ...] newest last
   jobs/KEY/
     state.json
-    intake.md spec-notes.md spec.md plan.md check.md
+    intake.md spec-notes.md spec.md plan.md
+    check-r1.md check-r2.md ...
     review-r1-correctness.md review-r1-security.md ...
     pr.md peer-review-r1.md ... needs-human.md
     ci.json ci-poll.pid   # written by ci-poll.py during peer review
@@ -80,6 +81,7 @@ Create `config.json` with these defaults if it is missing:
   "worktree": "/abs/repo/.worktrees/PROJ-123", "branch": "PROJ-123-short-slug", "base": "develop",
   "parent": null, "stage": "check", "status": "active",
   "reason": null, "checkRetries": 0,
+  "checks": [{"build": "pass", "lint": "fail", "tests": "pass", "verdict": "fail", "notes": {"lint": "3 findings"}}],
   "reviews": [[{"reviewer": "correctness", "verdict": "fail"}, {"reviewer": "security", "verdict": null}]],
   "models": {"implement": "github-copilot/claude-opus-5.5"},
   "pr": null, "pushedAt": null, "mergedAt": null, "mergeSha": null,
@@ -133,9 +135,9 @@ If the user leaves without answering, park it.
 
 **Plan.** Subagent. It writes `plan.md` with the steps, files to change, and optional **verify hints**: project-specific commands for the check step to prefer (build presets, test targets, extra checks). Hints never replace or narrow what check runs. If the work is too large for one PR, the plan splits it into tasks. The plan lists dependencies between tasks (e.g. `T3 after T1`). The current job's task must have none, or the plan is invalid. For each task, create a Jira ticket, link it to the parent, add a `Blocks` link from each task it depends on, and create a job with status `queued`, the same `repo`, `parent: KEY`, and the spec as context. The current job keeps the first task. Post the plan text as a Jira comment, listing any new tickets.
 
-**Implement.** Subagent working in the worktree. It follows `plan.md`, plus the failing `check.md` or `review-r*.md` files if this is a retry, or the fix items in the latest `peer-review-rN.md` during rework. It commits on the job branch. This is the only build step. Brief it explicitly: "Do not run build, test, lint, or format commands, including the plan's verify hints. The check step does that." On a check retry, add: "Fix only the findings in `check.md`. Do not fix lint issues outside the diff."
+**Implement.** Subagent working in the worktree. It follows `plan.md`, plus the latest `check-rN.md` or failing `review-r*.md` files if this is a retry, or the fix items in the latest `peer-review-rN.md` during rework. It commits on the job branch. This is the only build step. Brief it explicitly: "Do not run build, test, lint, or format commands, including the plan's verify hints. The check step does that." On a check retry, add: "Fix only the findings in `check-rN.md`. Do not fix lint issues outside the diff."
 
-**Check.** Subagent. It loads `check` in non-interactive mode and always runs all three parts in the worktree: build (if the code is compiled), lint on the diff only, and the applicable unit tests. It uses the verify hints from `plan.md` as preferred commands and runs any extra checks they list. It writes `check.md` with one result line each for build, lint, and tests (`PASS`, `FAIL`, `BLOCKED`, or `SKIPPED` with a reason), lint findings as file:line, rule ID, and message, and a final verdict of `PASS`, `FAIL`, or `BLOCKED`. A missing part or a skip without a reason is `FAIL`. On `FAIL`, increment `checkRetries` and go back to implement. At 3 failures, stop with needs-human. On `BLOCKED` (an environment problem, or no commands found), stop with needs-human without incrementing `checkRetries`.
+**Check.** Subagent. It loads `check` in non-interactive mode and always runs all three parts in the worktree: build (if the code is compiled), lint on the diff only, and the applicable unit tests. It uses the verify hints from `plan.md` as preferred commands and runs any extra checks they list. It writes `check-rN.md`, where N counts up across the job and is never reset. The file starts with a one-line summary such as `FAIL: lint, 3 findings in src/foo.cpp`, then one result line each for build, lint, and tests (`PASS`, `FAIL`, `BLOCKED`, or `SKIPPED` with a reason), lint findings as file:line, rule ID, and message, and a final verdict of `PASS`, `FAIL`, or `BLOCKED`. Variants such as an ASan build or extra verify-hint tests count as build or tests, and the worst result wins. A missing part or a skip without a reason is `FAIL`. Append `{build, lint, tests, verdict, notes}` to `checks` in `state.json`, with each result in lowercase and `notes` holding a short reason per part for the dashboard tooltip. On `FAIL`, increment `checkRetries` and go back to implement. At 3 failures, stop with needs-human. On `BLOCKED` (an environment problem, or no commands found), stop with needs-human without incrementing `checkRetries`.
 
 **Review.** Three parallel subagents load `review`, each with one focus: `correctness`, `security`, and `maintainability`. They review `git diff <base>...HEAD` against `spec.md`, and each writes `review-rN-<focus>.md` ending in `PASS` or `FAIL`. Fill in each chip as its verdict lands. Round numbers keep counting up across the job (`reviews` is never cleared), but the limit counts only rounds since `reviewStart`. If any review fails in the first round of a pass, go back to implement (check runs again). If any fails in the second, stop with needs-human. After a passing round, go to peer review, or to **Rework push** if `peerRound` > 0.
 
@@ -162,7 +164,7 @@ If the user leaves without answering, park it.
 
 Write `needs-human.md` with:
 - **Why**: the trigger, in one sentence.
-- **Evidence**: links to the failing `check.md` or `review-*.md` files, with the key lines quoted. For a blocker stop, each open blocker's key, summary, status, and assignee.
+- **Evidence**: links to the latest `check-rN.md` or the failing `review-*.md` files, with the key lines quoted. For a blocker stop, each open blocker's key, summary, status, and assignee.
 - **To unblock**: what the human should do, then `/factory resume KEY`. For a blocker stop: wait for or close the blockers, or override.
 
 Set `status: needs-human` and use the one-line `reason` from **Why**.
@@ -171,7 +173,7 @@ Set `status: needs-human` and use the one-line `reason` from **Why**.
 - a blocker stop at intake continues intake from the worktree step
 - a spec that is still in progress resumes grilling from `spec-notes.md`
 - a blocked check runs check again
-- a check or review limit resets `checkRetries` and `reviews`, then goes to implement
+- a check or review limit resets `checkRetries`, sets `reviewStart` to the next review round, then goes to implement
 - a peer-review gate continues with peer review (asking for reviewers, then posting the PR)
 - an unanswered rework asks the open ask-human items again, then continues the rework
 - a Jenkins, approval, merge, or Jira stop at done runs done again
