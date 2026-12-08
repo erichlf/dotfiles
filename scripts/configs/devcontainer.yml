@@ -44,4 +44,5 @@ functions:
   - zsh_extras
   - install_starship
   - install_lazygit
+  - install_yazi
   - devcontainer_extras

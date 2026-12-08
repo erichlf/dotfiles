@@ -18,6 +18,7 @@ pkg:
   - termux-api
   - termux-tools
   - neovim
+  - yazi
 pip3:
   - pygments
 functions:
