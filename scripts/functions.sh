@@ -269,6 +269,34 @@ function install_gh() {
 	apt_install gh
 }
 
+function install_llvm_lint() {
+  INFO "Installing latest clang-format and clang-tidy from apt.llvm.org"
+  local codename
+  codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+  sudo install -d -m 0755 /etc/apt/keyrings
+  wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/keyrings/apt.llvm.org.asc >/dev/null
+  echo "deb [signed-by=/etc/apt/keyrings/apt.llvm.org.asc] http://apt.llvm.org/$codename/ llvm-toolchain-$codename main" | sudo tee /etc/apt/sources.list.d/llvm.list >/dev/null
+  # Only the lint tools come from the nightly repo; clang and llvm stay on the distro version.
+  printf '%s\n' "Package: *" "Pin: origin apt.llvm.org" "Pin-Priority: 100" |
+    sudo tee /etc/apt/preferences.d/llvm-lint >/dev/null
+  apt_update
+  # The repo's unversioned clang-format/clang-tidy can lag behind, so install the newest versioned packages.
+  local version
+  version=$(apt-cache pkgnames clang-format- | sed -n 's/^clang-format-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+  if [ -z "$version" ]; then
+    ERROR "No versioned clang-format found in apt.llvm.org"
+    return 1
+  fi
+  apt_install "clang-format-$version" "clang-tidy-$version" || return 1
+  # The distro's unversioned packages own /usr/bin/clang-format etc., which blocks update-alternatives.
+  sudo apt-get remove -y clang-format clang-tidy >/dev/null 2>&1 || true
+  local tool
+  for tool in clang-format clang-tidy git-clang-format; do
+    sudo update-alternatives --install "/usr/bin/$tool" "$tool" "/usr/bin/$tool-$version" 100
+    sudo update-alternatives --set "$tool" "/usr/bin/$tool-$version"
+  done
+}
+
 function install_herdr_app() {
   INFO "Installing herdr-app..."
   # also creates ~/.local/share/applications/herdr-app.desktop and the icon

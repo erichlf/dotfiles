@@ -10,8 +10,6 @@ functions:
 apt-get:
   - ant
   - clang
-  - clang-format
-  - clang-tidy
   - cmake
   - dos2unix
   - dpkg
@@ -46,6 +44,7 @@ apt-get:
   - wget
 functions:
   - install_nodejs
+  - install_llvm_lint
 npm:
   - neovim
   - tree-sitter
