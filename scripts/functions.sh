@@ -44,6 +44,15 @@ function install_lazygit() {
 }
 
 # setup starship
+function install_yazi() {
+  INFO "Installing yazi"
+  sudo install -d -m 0755 /etc/apt/keyrings
+  curl -fsSL https://yazi-rs.github.io/builds/yazi-keyring.gpg | sudo tee /etc/apt/keyrings/yazi-keyring.gpg >/dev/null
+  echo "deb [signed-by=/etc/apt/keyrings/yazi-keyring.gpg] https://yazi-rs.github.io/builds/ stable main" | sudo tee /etc/apt/sources.list.d/yazi.list >/dev/null
+  apt_update
+  apt_install yazi file
+}
+
 function install_starship() {
   INFO "Installing starship..."
   if [[ "$(uname -o)" == "Android" ]]; then

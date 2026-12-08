@@ -36,6 +36,7 @@ pac:
   - tmux
   - wget
   - xclip
+  - yazi
 functions:
   - install_yay # install pacstall
   - install_rust
