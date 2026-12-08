@@ -20,20 +20,17 @@ if [[ "$unamestr" == 'Darwin' ]]; then
 fi
 
 path+=($HOME/.local/bin $HOME/.npm-global/bin $HOME/.rvm/bin $path)
-if command -v go >/dev/null 2>&1; then
-  path+=$(go env GOPATH)/bin
-fi
+[ -d "$HOME/go/bin" ] && path+="$HOME/go/bin"
 [ -d "$HOME/.local/balena" ] && path+="$HOME/.local/balena/bin"
 export PATH
 export ROS_DOMAIN_ID="3"
-export GPG_TTY=$(tty)
+export GPG_TTY=$TTY
 
 # for docker .env file
-export PUID=$(id -u)
-export PGID=$(id -g)
+export PUID=$UID
+export PGID=$GID
 
 export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
 # Add RVM to PATH for scripting. Make sure this is the last PATH variable change.
 export PATH="$PATH:$HOME/.rvm/bin"

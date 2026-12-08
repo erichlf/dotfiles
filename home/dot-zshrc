@@ -22,9 +22,7 @@ if ! zgenom saved; then
     zgenom ohmyzsh plugins/copypath
     zgenom ohmyzsh plugins/cp
     zgenom ohmyzsh plugins/dirhistory
-    zgenom ohmyzsh plugins/docker
     zgenom ohmyzsh plugins/docker-compose
-    zgenom ohmyzsh plugins/emacs
     zgenom ohmyzsh plugins/fzf
     zgenom ohmyzsh plugins/git
     zgenom ohmyzsh plugins/man
@@ -75,11 +73,22 @@ unsetopt HIST_SAVE_BY_COPY
 [ -f ~/.exports ] && source ~/.exports
 [ -f ~/.aliases ] && source ~/.aliases
 
-eval "$(zoxide init --cmd cd zsh)"
+# cache init scripts; regenerate when the binary is newer than the cache
+_cached_init() {
+  local name=$1; shift
+  local bin=${commands[$1]} cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh-init-$name.zsh
+  [[ -n $bin ]] || return
+  if [[ ! -s $cache || $bin -nt $cache ]]; then
+    "$@" >| $cache
+  fi
+  source $cache
+}
+
+_cached_init zoxide zoxide init --cmd cd zsh
 
 setopt nonomatch
 
-eval "$(starship init zsh)"
+_cached_init starship starship init zsh --print-full-init
 
 set -o vi
 
