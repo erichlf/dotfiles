@@ -104,7 +104,11 @@ def main():
         with open(pid_file, "w") as f:
             f.write(str(os.getpid()))
 
-    deadline = deadline_for(state, config.get("ciTimeoutMinutes", 120))
+    minutes = config.get("ciTimeoutMinutes", 120)
+    deadline = deadline_for(state, minutes)
+    if not wait:
+        # A background poller starts right after a push, so never count from an older push time.
+        deadline = max(deadline, time.time() + 60 * minutes)
     try:
         while True:
             result = fetch(pr, pattern)
