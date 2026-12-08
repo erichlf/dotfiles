@@ -127,6 +127,10 @@ Before creating the worktree, check the triage gate:
 
 After the triage gate passes, and still before creating the worktree, run the blocker gate.
 
+Resolve every intake question (repo, base, gates, stale queued job) and finish intake before spec starts. Never ask intake and spec questions in the same round.
+
+**Stale queued job.** When `next` picks a queued job, re-read the ticket before intake. If the ticket changed after the job was queued (its `updated` time is later, or it has newer description or comments), check that the job's `repo`, `base`, and any spec carried over from the parent still fit the ticket. If any does not, ask the user about that alone before creating the worktree. Save the answer to `state.json`, and move a stale carried-over spec aside as `spec-<parent>.md` instead of using it.
+
 **Blocker gate.** Read `fields.issuelinks` from the full issue view. A link is blocking if its type name and direction match an entry in `config.json` `blockingLinks`: `inward` means the other issue is the `inwardIssue` ("is blocked by"), `outward` means it is the `outwardIssue` ("requires"). A blocker counts only if its status category is not Done and its key is not in `blockerOverrides`. Parent and subtask relations never count. List resolved blockers in `intake.md`. If any blocker counts, stop with needs-human and set `reason` to "blocked by KEY-1, KEY-2". The user can override in session: append the overridden keys to `blockerOverrides` and record the override in `intake.md`. A blocker added later still stops the job.
 
 The blocker gate also runs on `resume` and when `/factory next` picks a queued job. In `next`, if the job is blocked, ask the user to choose:
