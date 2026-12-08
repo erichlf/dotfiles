@@ -91,7 +91,7 @@ Create `config.json` with these defaults if it is missing:
 
 `mergeMethod` and `ciContextPattern` are keyed by repo path with a `default` fallback; a plain string applies to every repo. `mergeMethod` is `squash`, `merge`, or `rebase`. A `ciContextPattern` of `null` for a repo means it has no Jenkins and the Jenkins gate is skipped. `status.done` maps Jira issue type to the target status after code review.
 
-Each review chip also records its `model`. `status` is one of `active`, `queued`, `needs-human`, `in-peer-review`, or `done`. Write `state.json` every time the stage, status, or a verdict changes. The dashboard only shows what has been written.
+Each review chip also records its `model`. `status` is one of `active`, `queued`, `needs-human`, `in-peer-review`, or `done`. Write `state.json` every time the stage, status, or a verdict changes. The dashboard only shows what has been written. Each stage starts by setting `stage` to its own name and writing `state.json`, before doing any work.
 
 ## Models
 
@@ -129,7 +129,7 @@ The blocker gate also runs on `resume` and when `/factory next` picks a queued j
 
 If the user leaves without answering, park it.
 
-**Spec.** Load `grill-me` and grill the user about the ticket. Use triage findings from `intake.md` (affected code, root cause, approach) as recommended answers to confirm, not as settled facts. Append settled answers to `spec-notes.md` as you go, so a stopped session can resume. When the frontier is empty, write `spec.md` (goal, scope, out of scope, acceptance criteria, open questions). Show it to the user and ask for approval. After approval, post the spec text as a Jira comment.
+**Spec.** Set `stage` to `spec` and write `state.json`. Load `grilling` and grill the user about the ticket. Use triage findings from `intake.md` (affected code, root cause, approach) as recommended answers to confirm, not as settled facts. Append settled answers to `spec-notes.md` as you go, so a stopped session can resume. When the frontier is empty, write `spec.md` (goal, scope, out of scope, acceptance criteria, open questions). Show it to the user and ask for approval. After approval, post the spec text as a Jira comment.
 
 **Concurrency gate.** Count jobs in `jobs.json` with `status: active` past spec (`in-peer-review` jobs do not count). If the count is at or above `concurrency`, set this job to `queued` and stop. `/factory next` picks it up later.
 
