@@ -10,6 +10,8 @@ functions:
 apt-get:
   - ant
   - clang
+  - clang-format
+  - clang-tidy
   - cmake
   - dos2unix
   - dpkg
@@ -52,6 +54,7 @@ pip3:
   - debugpy
   - neovim
   - pynvim==0.5.2
+  - ruff
 functions:
   - install_fonts
   - zsh_extras
