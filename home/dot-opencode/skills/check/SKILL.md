@@ -24,7 +24,7 @@ The user wants to know whether the current changes build, pass linting, and pass
 5. Lint the diff only. Prefer native diff modes: `git clang-format <merge-base>`, `clang-tidy-diff.py`. For other tools (`ruff`, `mypy`, `pyright`, `cppcheck`), run on the changed files and keep only findings whose file and line fall in the changed ranges. Decide pass/fail from the filtered findings, not the tool's exit code. For type checkers, also note how many findings were hidden outside the diff. A changed header does not trigger linting of the files that include it; the build covers that.
 6. Run the applicable tests, meaning tests that cover the changed files: changed test files, tests that import or include a changed module, and tests mapped to changed sources by naming convention or `ctest` target. Skip tests if the build is blocked or failed. Run the full suite only if the user asks or the applicable set cannot be determined, and say so first if it is likely slow. Report skipped tests and why.
 7. Report failures with file, line, and message, plus the rule ID for lint findings. Group repeated errors.
-8. If a check cannot run because of the environment (missing compiler, inactive venv, unconfigured build directory), report it as blocked, separate from a failure, and ask the user what to do.
+8. If a check cannot run because of the environment (missing compiler, linter, or formatter, inactive venv, unconfigured build directory), report it as blocked, separate from a failure, and ask the user what to do. Never skip a check because a tool is missing. Skipped means the check does not apply to the change, such as no compiled code or no tests that cover it.
 
 ## Non-interactive mode
 
@@ -33,7 +33,7 @@ Use this mode when running as a subagent or unattended (for example, in the fact
 - Never ask the user.
 - Run slow builds without asking first.
 - If the applicable tests cannot be determined, run the full suite and say so in the report.
-- If a check cannot run because of the environment, or no commands can be found, report it as `BLOCKED` instead of asking.
+- If a check cannot run because of the environment, including a missing tool, or no commands can be found, report it as `BLOCKED` instead of asking.
 - Always report build, lint, and tests on separate lines. Give a reason for every `SKIPPED`.
 
 ## Guardrails
