@@ -26,6 +26,8 @@
   .chip { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: #3a3a40; color: #bbb; }
   .chip.pass { background: #30a46c; color: #fff; } .chip.fail { background: #e5484d; color: #fff; }
   .chip.blocked { background: #d18f00; color: #fff; }
+  .chip.running { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { background: #6a6a72; } }
   .chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 3px; cursor: pointer; }
   .sections { display: flex; gap: 16px; }
   .section { margin-top: 6px; font-size: 10px; text-transform: uppercase; color: #888; }
@@ -87,8 +89,8 @@ function card(j) {
   const section = (name, rows) => rows.length ? `<div class="section">${name}${rows.join("")}</div>` : "";
   const checks = section("check", (j.checks || []).map((c, i) =>
     `<div class="round">${["build", "lint", "tests"].map(p => {
-      const title = esc(`${p}: ${c[p] || "skipped"}${c.notes && c.notes[p] ? " · " + c.notes[p] : ""}`).replace(/"/g, "&quot;");
-      return `<span class="chip dot ${c[p] || ""}" title="${title}" onclick="event.stopPropagation(); openJob('${j.key}','check-r${i + 1}.md')"></span>`;
+      const title = esc(`${p}: ${c[p] || (c.verdict ? "skipped" : "running")}${c.notes && c.notes[p] ? " · " + c.notes[p] : ""}`).replace(/"/g, "&quot;");
+      return `<span class="chip dot ${c[p] || (c.verdict ? "" : "running")}" title="${title}" onclick="event.stopPropagation(); openJob('${j.key}','check-r${i + 1}.md')"></span>`;
     }).join("")}</div>`));
   const rounds = section("review", (j.reviews || []).map((r, i) =>
     `<div class="round">${r.map(c => `<span class="chip dot ${c.verdict || ""}" title="${c.reviewer}: ${c.verdict || "pending"}${c.model ? " · " + c.model.split("/").pop() : ""}" onclick="event.stopPropagation(); openJob('${j.key}','review-r${i + 1}-${c.reviewer}.md')"></span>`).join("")}</div>`));
