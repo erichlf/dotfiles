@@ -20,14 +20,14 @@ All work happens on the job branch `KEY-slug`, never on `<base>`. Every push nam
 
 | Command | Does |
 |---|---|
-| `/factory KEY [--model stage=model ...]` | Start a job for Jira ticket KEY in the current repo |
+| `/factory KEY [--model stage=model ...] [--windows no\|win64\|win32\|both]` | Start a job for Jira ticket KEY in the current repo |
 | `/factory resume KEY` | Continue a `needs-human` job from where it stopped |
 | `/factory respec KEY` | Reopen the spec, then rerun everything after it |
 | `/factory next` | Take the oldest `queued` job, if under the concurrency limit (see Blocker gate) |
 | `/factory rework KEY ["notes"]` | Peer review has comments: address them and update the PR |
 | `/factory done KEY` | Peer review is complete: merge the PR, move the ticket on, and finish the job |
 | `/factory dashboard` | Start the dashboard and print its URL |
-| `/factory clean KEY` | Remove the worktree and branch of a finished job |
+| `/factory clean KEY` | Remove the worktrees and branches of a finished job, including the Windows ones (`win-build.py KEY --clean`) |
 
 Every command starts the dashboard first if it is not already running. Every command that takes a KEY then runs **PR sync** for that job only (see below); commands without a KEY sync nothing.
 
@@ -42,6 +42,7 @@ Every command starts the dashboard first if it is not already running. Every com
     state.json
     intake.md spec-notes.md spec.md plan.md
     check-r1.md check-r2.md ...
+    windows-r1-win64.log ...   # written by win-build.py during check
     review-r1-correctness.md review-r1-security.md ...
     pr.md peer-review-r1.md ... needs-human.md
     ci.json ci-poll.pid   # written by ci-poll.py during peer review
@@ -61,6 +62,7 @@ Create `config.json` with these defaults if it is missing:
   "mergeMethod": {"default": "squash"},
   "ciContextPattern": {"default": "jenkins"},
   "ciTimeoutMinutes": 120,
+  "windowsBuild": {},
   "blockingLinks": [
     {"name": "Blockers", "direction": "inward"},
     {"name": "Blocks", "direction": "inward"},
@@ -85,13 +87,15 @@ Create `config.json` with these defaults if it is missing:
   "reason": null, "checkRetries": 0,
   "checks": [{"build": "pass", "lint": "fail", "tests": "pass", "verdict": "fail", "notes": {"lint": "3 findings"}}],
   "reviews": [[{"reviewer": "correctness", "verdict": "fail"}, {"reviewer": "security", "verdict": null}]],
-  "models": {"implement": "github-copilot/claude-opus-5.5"},
+  "models": {"implement": "github-copilot/claude-opus-5.5"}, "windows": {"targets": ["win64"], "only": false, "source": "plan"},
   "pr": null, "pushedAt": null, "mergedAt": null, "mergeSha": null,
   "peerRound": 0, "reviewStart": 0, "autoReworks": 0, "blockerOverrides": [], "updated": "2026-12-03T10:00:00Z"
 }
 ```
 
 `mergeMethod` and `ciContextPattern` are keyed by repo path with a `default` fallback; a plain string applies to every repo. `mergeMethod` is `squash`, `merge`, or `rebase`. A `ciContextPattern` of `null` for a repo means it has no Jenkins and the Jenkins gate is skipped. `status.done` maps Jira issue type to the target status after code review.
+
+`windowsBuild` is keyed by repo path and says how to build a repo on Windows from WSL; a repo without an entry cannot run a Windows build. Each entry has `clone` (the Windows clone, e.g. `C:\\mmmdev\\scm\\dev\\AMCC`), `command` (with `{platform}` replaced by `32` or `64` and `{noTests}` by `Y` or `N`), `testCommand` (optional, used instead of `command` when tests run), `env` (variables set for the build), `env32` (extra variables for Win32, such as a 32-bit `JAVA_HOME`), `testFilterProp` (the ant property that takes the test filter), `timeoutMinutes`, and `testTimeoutMinutes` (optional, used instead of `timeoutMinutes` when tests run). The entry never decides whether Windows runs; the plan or `--windows` does.
 
 Each review chip also records its `model`. `status` is one of `active`, `queued`, `needs-human`, `in-peer-review`, or `done`. Write `state.json` every time the stage, status, or a verdict changes. The dashboard only shows what has been written. Each stage starts by setting `stage` to its own name and writing `state.json`, before doing any work.
 
@@ -102,6 +106,8 @@ A stage's model is the job's `models[stage]` if present, otherwise `config.json`
 `--model stage=model` overrides one stage for this ticket. The flag can be repeated, and `stage` is one of `plan`, `implement`, `check`, or `review`. Reject `foreman=` (that model is fixed by the agent). A model without a `/` gets the `github-copilot/` prefix. Save overrides in the job's `models`. They persist through `resume` and `respec`, and sub-tickets created by the plan inherit them.
 
 At intake, check every effective model ID with the OpenCode models lookup. If any is unknown, stop before creating the worktree and name the bad ID.
+
+`--windows no|win64|win32|both` sets the job's Windows build and overrides the plan. Save it in the job's `windows` with `source: "flag"`. It persists through `resume` and `respec`. Reject it if the repo has no `windowsBuild` entry.
 
 ## Stages
 
@@ -135,11 +141,13 @@ If the user leaves without answering, park it.
 
 **Concurrency gate.** Count jobs in `jobs.json` with `status: active` past spec (`in-peer-review` jobs do not count). If the count is at or above `concurrency`, set this job to `queued` and stop. `/factory next` picks it up later.
 
-**Plan.** Subagent. It writes `plan.md` with the steps, files to change, and optional **verify hints**: project-specific commands for the check step to prefer (build presets, test targets, extra checks). Hints never replace or narrow what check runs. If the work is too large for one PR, the plan splits it into tasks. The plan lists dependencies between tasks (e.g. `T3 after T1`). The current job's task must have none, or the plan is invalid. For each task, create a Jira ticket, link it to the parent, add a `Blocks` link from each task it depends on, and create a job with status `queued`, the same `repo`, `parent: KEY`, and the spec as context. The current job keeps the first task. Post the plan text as a Jira comment, listing any new tickets.
+**Plan.** Subagent. It writes `plan.md` with the steps, files to change, and optional **verify hints**: project-specific commands for the check step to prefer (build presets, test targets, extra checks). Hints never replace or narrow what check runs. If the repo has a `windowsBuild` entry, the plan also writes `windows: no|win64|win32|both — <reason>`, judged from the change: `win64` when the change affects code that compiles on Windows, `win32` or `both` only when it touches 32-bit-specific code or packaging. It adds `windows-only: yes — <reason>` when the change cannot affect the other platforms. A missing line means `no`. Unless the job's `windows.source` is `flag`, save the result in the job's `windows` as `targets` (`no` is `[]`, `both` is `["win64", "win32"]`), `only`, and `source: "plan"`. If the work is too large for one PR, the plan splits it into tasks. The plan lists dependencies between tasks (e.g. `T3 after T1`). The current job's task must have none, or the plan is invalid. For each task, create a Jira ticket, link it to the parent, add a `Blocks` link from each task it depends on, and create a job with status `queued`, the same `repo`, `parent: KEY`, and the spec as context. The current job keeps the first task. Post the plan text as a Jira comment, listing any new tickets.
 
 **Implement.** Subagent working in the worktree. It follows `plan.md`, with `spec.md` as the source of truth for the goal, scope, and acceptance criteria. If the plan and the spec disagree, the spec wins; the subagent notes the conflict in its final message. It also follows the latest `check-rN.md` or failing `review-r*.md` files if this is a retry, or the fix items in the latest `peer-review-rN.md` during rework. It commits on the job branch. This is the only build step. Brief it explicitly: "Do not run build, test, lint, or format commands, including the plan's verify hints. The check step does that." On a check retry, add: "Fix only the findings in `check-rN.md`. Do not fix lint issues outside the diff."
 
 **Check.** Subagent. Before launching it, append `{build: null, lint: null, tests: null, verdict: null, notes: {}}` to `checks` in `state.json` so the dashboard shows the round as pending. Brief the subagent to update that entry in `state.json` as each part finishes, setting the part's result and note and leaving the other fields alone. It loads `check` in non-interactive mode and always runs all three parts in the worktree: build (if the code is compiled), lint on the diff only, and the applicable unit tests. It uses the verify hints from `plan.md` as preferred commands and runs any extra checks they list. It writes `check-rN.md`, where N counts up across the job and is never reset. The file starts with a one-line summary such as `FAIL: lint, 3 findings in src/foo.cpp`, then one result line each for build, lint, and tests (`PASS`, `FAIL`, `BLOCKED`, or `SKIPPED` with a reason), lint findings as file:line, rule ID, and message, and a final verdict of `PASS`, `FAIL`, or `BLOCKED`. Variants such as an ASan build or extra verify-hint tests count as build or tests, and the worst result wins. A missing part or a skip without a reason is `FAIL`. A part that cannot run because a tool is missing is `BLOCKED`, never `SKIPPED`; `SKIPPED` means the part does not apply to the change. When done, it fills in the rest of the entry as `{build, lint, tests, verdict, notes}`, with each result in lowercase and `notes` holding a short reason per part for the dashboard tooltip. On `FAIL`, increment `checkRetries` and go back to implement. At 3 failures, stop with needs-human. On `BLOCKED` (an environment problem, or no commands found), stop with needs-human without incrementing `checkRetries`.
+
+**Windows build** (part of check, when the job's `windows.targets` is not empty). Brief the check subagent to run, for each target, `python3 <this skill's directory>/win-build.py KEY N <target> [filter]` from WSL, where N is the check round. It runs independently of the Linux build. The filter is the applicable tests chosen for Linux, written for the repo's `testFilterProp`, or `all` when no applicable tests can be found; omit it when no tests apply. The script fetches the job branch from the WSL repo into a fresh worktree of the Windows clone, builds there, and prints `PASS`, `FAIL build: ...`, `FAIL tests: ...`, or `BLOCKED: ...`. Fold each result into the build or tests part (worst wins), add a `windows:` note to that part, and quote the error lines from `windows-rN-<target>.log` in `check-rN.md`. If `windows.only` is true, the Linux build and tests are `SKIPPED` with the plan's reason; lint always runs. The script removes the worktree on a pass and keeps it on a failure until the next round. Only one Windows build runs at a time across all jobs; the script waits for the others to finish, and its timeout starts once it begins. Before building, it deletes ivy `.lck` files older than an hour from the shared `MMODAL_IVY_CACHE`, since a killed build leaves them behind and ivy would wait on them forever.
 
 **Review.** Three parallel subagents load `review`, each with one focus: `correctness`, `security`, and `maintainability`. They review `git diff <base>...HEAD` against `spec.md`, and each writes `review-rN-<focus>.md` ending in `PASS` or `FAIL`. Fill in each chip as its verdict lands. Round numbers keep counting up across the job (`reviews` is never cleared), but the limit counts only rounds since `reviewStart`. If any review fails in the first round of a pass, go back to implement (check runs again). If any fails in the second, stop with needs-human. After a passing round, go to peer review, or to **Rework push** if `peerRound` > 0.
 
@@ -160,7 +168,7 @@ If the user leaves without answering, park it.
 2. **Merge.** Skip if `mergedAt` is set. Read `gh pr view <pr> --json reviewDecision,mergeable,mergeStateStatus`. If `reviewDecision` is not `APPROVED`, stop with needs-human and set `reason` to "PR not approved (<reviewDecision>)". If `mergeable` is `CONFLICTING` or `mergeStateStatus` is `BEHIND` or `DIRTY`, run **Auto rework** and stop here. If the status is still being computed (`UNKNOWN`), wait 10 seconds and read again, up to 3 times, then stop with needs-human. Otherwise run `gh pr merge <pr> --<mergeMethod> --delete-branch`. If it fails, stop with needs-human with the `gh` error as `reason`. Run PR sync to record `mergedAt` and `mergeSha`.
 3. **Jira.** Look up the target status as `status.done[issuetype]`. If the type is missing, ask the user and save the answer to `config.json`; if they leave without answering, stop with needs-human. If the ticket is already at the target, or its status category is Done, skip to step 4; never move a ticket backwards. Otherwise walk the path `status.start` → `status.review` → target, starting from the ticket's current status on that path. For each hop, pick the one transition whose target status is the next status on the path. If none or more than one matches, or the ticket's status is not on the path, stop with needs-human. Stop with needs-human after 5 hops. Fill required fields on a hop: the reviewer field with the stored reviewer `jiraAccountId`s (as in peer review), and Resolution with `Done`. If any other field is required, or it is unclear what to fill, stop with needs-human. A stop here sets `reason` to "merged, Jira transition failed: <detail>".
 4. **Comment.** Post the Jira comment "Merged <PR> as <short mergeSha> into <base>." Skip it if an identical factory comment already exists.
-5. **Finish.** Remove the worktree and the local branch, then set status to `done`.
+5. **Finish.** If the repo has a `windowsBuild` entry, run `python3 <this skill's directory>/win-build.py KEY --clean`. Remove the worktree and the local branch, then set status to `done`.
 
 ## needs-human
 
