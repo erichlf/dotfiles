@@ -279,23 +279,17 @@ function install_gh() {
 }
 
 function install_llvm_lint() {
-  INFO "Installing latest clang-format and clang-tidy from apt.llvm.org"
+  local version=${LLVM_LINT_VERSION:-23}
+  INFO "Installing clang-format and clang-tidy $version from apt.llvm.org"
   local codename
   codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
   sudo install -d -m 0755 /etc/apt/keyrings
   wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/keyrings/apt.llvm.org.asc >/dev/null
-  echo "deb [signed-by=/etc/apt/keyrings/apt.llvm.org.asc] http://apt.llvm.org/$codename/ llvm-toolchain-$codename main" | sudo tee /etc/apt/sources.list.d/llvm.list >/dev/null
-  # Only the lint tools come from the nightly repo; clang and llvm stay on the distro version.
+  echo "deb [signed-by=/etc/apt/keyrings/apt.llvm.org.asc] http://apt.llvm.org/$codename/ llvm-toolchain-$codename-$version main" | sudo tee /etc/apt/sources.list.d/llvm.list >/dev/null
+  # Only the lint tools come from apt.llvm.org; clang and llvm stay on the distro version.
   printf '%s\n' "Package: *" "Pin: origin apt.llvm.org" "Pin-Priority: 100" |
     sudo tee /etc/apt/preferences.d/llvm-lint >/dev/null
   apt_update
-  # The repo's unversioned clang-format/clang-tidy can lag behind, so install the newest versioned packages.
-  local version
-  version=$(apt-cache pkgnames clang-format- | sed -n 's/^clang-format-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
-  if [ -z "$version" ]; then
-    ERROR "No versioned clang-format found in apt.llvm.org"
-    return 1
-  fi
   apt_install "clang-format-$version" "clang-tidy-$version" || return 1
   # The distro's unversioned packages own /usr/bin/clang-format etc., which blocks update-alternatives.
   sudo apt-get remove -y clang-format clang-tidy >/dev/null 2>&1 || true
@@ -304,6 +298,10 @@ function install_llvm_lint() {
     sudo update-alternatives --install "/usr/bin/$tool" "$tool" "/usr/bin/$tool-$version" 100
     sudo update-alternatives --set "$tool" "/usr/bin/$tool-$version"
   done
+  sudo update-alternatives --install /usr/bin/clang-format-diff clang-format-diff "/usr/bin/clang-format-diff-$version" 100
+  sudo update-alternatives --set clang-format-diff "/usr/bin/clang-format-diff-$version"
+  sudo update-alternatives --install /usr/bin/clang-tidy-diff.py clang-tidy-diff.py "/usr/bin/clang-tidy-diff-$version.py" 100
+  sudo update-alternatives --set clang-tidy-diff.py "/usr/bin/clang-tidy-diff-$version.py"
 }
 
 function install_herdr_app() {
