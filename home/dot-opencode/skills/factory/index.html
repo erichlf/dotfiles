@@ -37,18 +37,48 @@
   #panel nav a { margin-right: 10px; cursor: pointer; color: #6ea8fe; }
   a { color: #6ea8fe; }
   #panel pre { background: #232328; padding: 8px; overflow: auto; }
+  header a { font-weight: 400; margin-left: 16px; cursor: pointer; color: #777; }
+  header a.on { color: #ddd; }
+  #usage { padding: 0 20px 20px; display: none; max-width: 1400px; margin: 0 auto; }
+  #usage .controls { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  #usage .controls button { background: #1c1c20; color: #bbb; border: 1px solid #2c2c32; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+  #usage .controls button.on { border-color: #3b6fd4; color: #fff; }
+  #usage input { background: #1c1c20; color: #ddd; border: 1px solid #2c2c32; border-radius: 4px; }
+  .charts { display: flex; flex-wrap: wrap; gap: 32px; margin-bottom: 20px; }
+  .chart h4, .timeline h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #777; font-weight: 400; }
+  .chart { display: flex; flex-direction: column; }
+  .chart .body { display: flex; gap: 16px; align-items: center; }
+  .legend { font-size: 12px; line-height: 1.7; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .legend span { color: #777; margin-left: 6px; }
+  .timeline { margin-bottom: 20px; }
+  .timeline text { fill: #777; font-size: 11px; }
+  .quota { margin: 0 auto 20px; max-width: 600px; }
+  #usage .charts { justify-content: center; }
+  .quota .track { height: 14px; background: #232328; border-radius: 7px; overflow: hidden; }
+  .quota .fill { height: 100%; border-radius: 7px; }
+  .quota .meta { margin-top: 4px; }
 </style>
 </head>
 <body>
-<header>Factory</header>
+<header>Factory<a id="tab-board" class="on" onclick="showView('board')">Board</a><a id="tab-usage" onclick="showView('usage')">Usage</a></header>
 <div class="board" id="board"></div>
+<div id="usage">
+  <div class="controls">
+    <button data-range="7">7 days</button><button data-range="30">30 days</button><button data-range="month">This month</button><button data-range="all" class="on">All time</button>
+    <input type="date" id="from"> – <input type="date" id="to">
+    <span style="margin-left: 16px"></span><button data-metric="cost" class="on">Cost</button><button data-metric="tokens">Tokens</button>
+  </div>
+  <div id="quota"></div>
+  <div id="usage-charts"></div>
+</div>
 <div id="panel"></div>
 <script>
 const STAGES = ["intake", "spec", "plan", "implement", "check", "review", "peer-review", "done"];
 const LABELS = { review: "internal review" };
 const FILES = ["needs-human.md", "intake.md", "spec-notes.md", "spec.md", "plan.md", "pr.md"];
 const JIRA = "https://mmodal.atlassian.net/browse/";
-let jobs = [], openKey = null;
+let jobs = [], usage = [], quota = null, openKey = null;
 
 const CI_ICON = { passing: "✅", failing: "❌", running: "🟡", none: "⚪", unknown: "❔", skipped: "➖" };
 const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
@@ -79,7 +109,10 @@ async function load() {
       j.ci = await fetch(`jobs/${j.key}/ci.json`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => prevCi[j.key] ?? null);
     }));
     jobs = next;
+    usage = await fetch("usage.json", { cache: "no-store" }).then(r => r.ok ? r.json() : usage).catch(() => usage);
+    quota = await fetch("quota.json", { cache: "no-store" }).then(r => r.ok ? r.json() : quota).catch(() => quota);
     render();
+    renderUsage();
   } finally {
     loading = false;
   }
@@ -152,10 +185,166 @@ async function openJob(key, file) {
   const panel = document.getElementById("panel");
   panel.style.display = "block";
   panel.innerHTML = `<nav><a onclick="closeJob()">✕</a>${found.map(f => `<a onclick="openJob('${key}','${f}')">${f}</a>`).join("")}</nav>
-    <h2><a href="${JIRA}${key}" target="_blank">${key}</a>${j.pr ? ` · <a href="${j.pr}" target="_blank">PR</a>` : ""}</h2>${md(text)}`;
+    <h2><a href="${JIRA}${key}" target="_blank">${key}</a>${j.pr ? ` · <a href="${j.pr}" target="_blank">PR</a>` : ""}</h2>${jobUsage(key)}${md(text)}`;
 }
 
 function closeJob() { openKey = null; document.getElementById("panel").style.display = "none"; }
+
+const NUMS = ["input", "output", "reasoning", "cacheRead", "cacheWrite"];
+const TOKEN_LABELS = { input: "Input", output: "Output", reasoning: "Reasoning", cacheRead: "Cache read", cacheWrite: "Cache write" };
+const tok = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : Math.round(n / 1e3) + "k";
+
+function jobUsage(key) {
+  const rows = usage.filter(r => r.ticket === key);
+  if (!rows.length) return "";
+  return `<div class="charts">${pie("By stage", stageSlices(rows))}${tokenPie(rows)}</div>`;
+}
+
+function tokenPie(rows) {
+  const items = NUMS.map((n, i) => ({ label: TOKEN_LABELS[n], value: rows.reduce((a, r) => a + r[n], 0), color: PALETTE[i] }));
+  items.forEach(s => s.tokens = s.value);
+  return pie("Tokens by type", items, tok);
+}
+
+let range = "all", metric = "cost";
+const STAGE_COLORS = { intake: "#6e7681", spec: "#8957e5", plan: "#3b6fd4", implement: "#30a46c", check: "#d18f00",
+  review: "#e5484d", "peer-review": "#2bb3c0", done: "#999", unknown: "#4a4a52" };
+const PALETTE = ["#3b6fd4", "#30a46c", "#e5a50a", "#e5484d", "#8957e5", "#2bb3c0", "#d16fb2", "#8ca33a", "#4a4a52"];
+const measure = r => metric === "cost" ? r.cost : NUMS.reduce((s, n) => s + r[n], 0);
+const fmt = v => metric === "cost" ? "$" + v.toFixed(2) : tok(v);
+const attr = s => esc(s).replace(/"/g, "&quot;");
+
+function slices(rows, by) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = by(r), s = m.get(k) || { label: k, value: 0, tokens: 0, cost: 0 };
+    s.value += measure(r); s.cost += r.cost; s.tokens += NUMS.reduce((a, n) => a + r[n], 0);
+    m.set(k, s);
+  }
+  return [...m.values()];
+}
+
+const detail = s => `${s.cost === undefined ? "" : `$${s.cost.toFixed(2)} · `}${tok(s.tokens)} tokens`;
+
+function tip(s, total) {
+  return `<title>${attr(`${s.label}: ${detail(s)}${total ? ` · ${(100 * s.value / total).toFixed(1)}%` : ""}`)}</title>`;
+}
+
+function pie(title, items, f = fmt) {
+  const total = items.reduce((a, s) => a + s.value, 0);
+  let angle = -Math.PI / 2;
+  const R = 80, C = 90;
+  const paths = items.filter(s => s.value > 0).map(s => {
+    const a = 2 * Math.PI * s.value / total;
+    if (a >= 2 * Math.PI - 1e-9) return `<circle cx="${C}" cy="${C}" r="${R}" fill="${s.color}">${tip(s, total)}</circle>`;
+    const p = t => `${C + R * Math.cos(t)} ${C + R * Math.sin(t)}`;
+    const d = `M${C} ${C}L${p(angle)}A${R} ${R} 0 ${a > Math.PI ? 1 : 0} 1 ${p(angle + a)}Z`;
+    angle += a;
+    return `<path d="${d}" fill="${s.color}" stroke="#121214">${tip(s, total)}</path>`;
+  }).join("");
+  const legend = items.map(s => `<div title="${attr(detail(s))}"><i style="background:${s.color}"></i>${esc(s.label)}<span>${f(s.value)} · ${total ? Math.round(100 * s.value / total) : 0}%</span></div>`).join("");
+  return `<div class="chart"><h4>${title}</h4><div class="body"><svg width="180" height="180">${paths}</svg><div class="legend">${legend}</div></div></div>`;
+}
+
+function timeline(rows) {
+  const day = t => new Date(new Date(t).toDateString());
+  const fromV = document.getElementById("from").value, toV = document.getElementById("to").value;
+  const start = fromV ? new Date(fromV + "T00:00") : day(Math.min(...rows.map(r => r.at)));
+  const end = toV ? new Date(toV + "T00:00") : day(Date.now());
+  const weekly = (end - start) / 864e5 > 60;
+  const bucket = t => { const d = day(t); if (weekly) d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
+  const keys = [];
+  for (let d = new Date(bucket(start)); d <= end; d.setDate(d.getDate() + (weekly ? 7 : 1))) keys.push(d.getTime());
+  const stages = [...STAGES, "unknown"].filter(s => rows.some(r => r.stage === s));
+  const data = new Map(keys.map(k => [k, Object.fromEntries(stages.map(s => [s, { label: s, value: 0, cost: 0, tokens: 0 }]))]));
+  for (const r of rows) {
+    const b = data.get(bucket(r.at));
+    if (!b) continue;
+    const s = b[r.stage];
+    s.value += measure(r); s.cost += r.cost; s.tokens += NUMS.reduce((a, n) => a + r[n], 0);
+  }
+  const max = Math.max(...[...data.values()].map(b => Object.values(b).reduce((a, s) => a + s.value, 0)), 1e-9);
+  const W = 1000, H = 200, L = 60, B = 20, bw = (W - L) / keys.length;
+  const every = Math.ceil(keys.length / 12);
+  const bars = keys.map((k, i) => {
+    let y = H - B;
+    const label = new Date(k).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const segs = stages.map(st => {
+      const s = data.get(k)[st];
+      if (!s.value) return "";
+      const h = (H - B - 10) * s.value / max;
+      y -= h;
+      return `<rect x="${L + i * bw + 1}" y="${y}" width="${Math.max(bw - 2, 1)}" height="${h}" fill="${STAGE_COLORS[st]}">${tip({ ...s, label: `${weekly ? "Week of " : ""}${label} · ${st}` }, 0)}</rect>`;
+    }).join("");
+    return segs + (i % every ? "" : `<text x="${L + i * bw + bw / 2}" y="${H - 5}" text-anchor="middle">${label}</text>`);
+  }).join("");
+  const axis = `<text x="${L - 6}" y="14" text-anchor="end">${fmt(max)}</text><text x="${L - 6}" y="${H - B}" text-anchor="end">0</text>
+    <line x1="${L}" y1="${H - B}" x2="${W}" y2="${H - B}" stroke="#2c2c32"/>`;
+  return `<div class="timeline"><h4>Usage per ${weekly ? "week" : "day"}</h4><svg viewBox="0 0 ${W} ${H}" width="100%">${axis}${bars}</svg></div>`;
+}
+
+function quotaBar() {
+  if (!quota || quota.unlimited || !quota.entitlement) return "";
+  const pct = 100 * quota.used / quota.entitlement;
+  const color = pct >= 90 ? "#e5484d" : pct >= 75 ? "#e5a50a" : "#30a46c";
+  const reset = quota.resetDate ? ` · resets ${new Date(quota.resetDate + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "";
+  const checked = quota.checkedAt ? ` · checked ${new Date(quota.checkedAt).toLocaleString()}` : "";
+  return `<div class="quota"><h4 style="margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#777;font-weight:400">Copilot premium credits this month</h4>
+    <div class="track"><div class="fill" style="width:${Math.min(pct, 100)}%;background:${color}"></div></div>
+    <div class="meta">${quota.used.toLocaleString()} of ${quota.entitlement.toLocaleString()} used (${pct.toFixed(1)}%)${quota.overage ? ` · ${quota.overage.toLocaleString()} over` : ""}${reset}${checked}</div></div>`;
+}
+
+function stageSlices(rows) {
+  const order = [...STAGES, "unknown"];
+  const stages = slices(rows, r => r.stage).sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
+  stages.forEach(s => s.color = STAGE_COLORS[s.label] || "#4a4a52");
+  return stages;
+}
+
+function renderCharts(rows) {
+  const stages = stageSlices(rows);
+  let tickets = slices(rows, r => r.ticket).sort((a, b) => b.value - a.value);
+  if (tickets.length > 9) {
+    const rest = tickets.slice(8);
+    tickets = [...tickets.slice(0, 8), rest.reduce((o, s) => ({ ...o, value: o.value + s.value, cost: o.cost + s.cost, tokens: o.tokens + s.tokens }),
+      { label: `Other (${rest.length})`, value: 0, cost: 0, tokens: 0 })];
+  }
+  tickets.forEach((s, i) => s.color = PALETTE[i]);
+  return `<div class="charts">${pie("By stage", stages)}${pie("By ticket", tickets)}${tokenPie(rows)}</div>${timeline(rows)}`;
+}
+function inRange(r) {
+  const from = document.getElementById("from").value, to = document.getElementById("to").value;
+  const day = new Date(r.at).toLocaleDateString("sv");
+  return (!from || day >= from) && (!to || day <= to);
+}
+
+function setRange(name) {
+  range = name;
+  const now = new Date(), from = document.getElementById("from"), to = document.getElementById("to");
+  const ago = d => new Date(now - (d - 1) * 864e5).toLocaleDateString("sv");
+  from.value = name === "all" ? "" : name === "month" ? new Date(now.getFullYear(), now.getMonth(), 1).toLocaleDateString("sv") : ago(+name);
+  to.value = "";
+  renderUsage();
+}
+
+function renderUsage() {
+  document.querySelectorAll("#usage [data-range]").forEach(b => b.classList.toggle("on", b.dataset.range === range));
+  document.querySelectorAll("#usage [data-metric]").forEach(b => b.classList.toggle("on", b.dataset.metric === metric));
+  const rows = usage.filter(inRange);
+  document.getElementById("quota").innerHTML = quotaBar();
+  document.getElementById("usage-charts").innerHTML = rows.length ? renderCharts(rows) : "No usage in this range.";
+}
+
+function showView(name) {
+  document.getElementById("board").style.display = name === "board" ? "" : "none";
+  document.getElementById("usage").style.display = name === "usage" ? "block" : "none";
+  document.getElementById("tab-board").classList.toggle("on", name === "board");
+  document.getElementById("tab-usage").classList.toggle("on", name === "usage");
+}
+
+document.querySelectorAll("#usage [data-range]").forEach(b => b.onclick = () => setRange(b.dataset.range));
+document.querySelectorAll("#usage [data-metric]").forEach(b => b.onclick = () => { metric = b.dataset.metric; renderUsage(); });
+document.querySelectorAll("#usage input").forEach(i => i.onchange = () => { range = null; renderUsage(); });
 
 load();
 setInterval(load, 3000);

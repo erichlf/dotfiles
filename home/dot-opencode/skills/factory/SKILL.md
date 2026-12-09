@@ -46,6 +46,8 @@ Every command starts the dashboard first if it is not already running. Every com
     review-r1-correctness.md review-r1-security.md ...
     pr.md peer-review-r1.md ... needs-human.md
     ci.json ci-poll.pid   # written by ci-poll.py during peer review
+    usage.json            # written by usage.py
+  usage.json quota.json   # all jobs' usage rows and the Copilot quota, written by usage.py
 ```
 
 Create `config.json` with these defaults if it is missing:
@@ -89,7 +91,8 @@ Create `config.json` with these defaults if it is missing:
   "reviews": [[{"reviewer": "correctness", "verdict": "fail"}, {"reviewer": "security", "verdict": null}]],
   "models": {"implement": "github-copilot/claude-opus-5.5"}, "windows": {"targets": ["win64"], "only": false, "source": "plan"},
   "pr": null, "pushedAt": null, "mergedAt": null, "mergeSha": null,
-  "peerRound": 0, "reviewStart": 0, "autoReworks": 0, "blockerOverrides": [], "updated": "2026-12-03T10:00:00Z"
+  "peerRound": 0, "reviewStart": 0, "autoReworks": 0, "blockerOverrides": [],
+  "sessions": [{"id": "ses_...", "stage": "check", "at": "2026-12-03T09:40:00Z"}], "updated": "2026-12-03T10:00:00Z"
 }
 ```
 
@@ -98,6 +101,12 @@ Create `config.json` with these defaults if it is missing:
 `windowsBuild` is keyed by repo path and says how to build a repo on Windows from WSL; a repo without an entry cannot run a Windows build. Each entry has `clone` (the Windows clone, e.g. `C:\\mmmdev\\scm\\dev\\AMCC`), `command` (with `{platform}` replaced by `32` or `64` and `{noTests}` by `Y` or `N`), `testCommand` (optional, used instead of `command` when tests run), `env` (variables set for the build), `env32` (extra variables for Win32, such as a 32-bit `JAVA_HOME`), `testFilterProp` (the ant property that takes the test filter), `timeoutMinutes`, and `testTimeoutMinutes` (optional, used instead of `timeoutMinutes` when tests run). The entry never decides whether Windows runs; the plan or `--windows` does.
 
 Each review chip also records its `model`. `status` is one of `active`, `queued`, `needs-human`, `in-peer-review`, or `done`. Write `state.json` every time the stage, status, or a verdict changes. The dashboard only shows what has been written. Each stage starts by setting `stage` to its own name and writing `state.json`, before doing any work.
+
+## Usage
+
+Every time you set `stage`, and whenever a command (`resume`, `rework`, `done`, `clean`) starts work on a job, append `{"id": $OPENCODE_SESSION_ID, "stage": <stage>, "at": <now, UTC>}` to the job's `sessions`. Never edit or remove entries. Your usage from `at` until your next entry, in this job or any other, counts toward that stage, along with the subagents you launch in that time.
+
+At the end of every stage, and after `clean`, run `python3 <this skill's directory>/usage.py`. It reads token counts and cost from the OpenCode database and writes `usage.json` for each job and for all jobs. It also saves the Copilot premium-credit quota (`gh api /copilot_internal/user`) to `quota.json`, which the Usage page shows as a bar. Sessions from before `sessions` was recorded are matched to a job by the key in their title or a `/factory` command, marked estimated, and given stage `unknown`. Rows for jobs whose directory is gone are kept. The dashboard shows each job's usage in its panel and all jobs on the Usage page.
 
 ## Models
 
