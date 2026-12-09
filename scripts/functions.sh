@@ -182,7 +182,7 @@ function increase_network_kernel_mem() {
 }
 
 function install_rvm() {
-  curl -sSL https://get.rvm.io | bash -s -- --auto-dotfiles
+  curl -fsSL https://raw.githubusercontent.com/rvm/rvm/master/binscripts/rvm-installer | bash -s -- --auto-dotfiles
 }
 
 function install_vivaldi() {
