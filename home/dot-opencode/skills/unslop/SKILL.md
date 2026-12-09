@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Cut AI tells from any writing.
+description: Cut AI tells from any writing. Use before writing prose for others, such as commit messages, PR descriptions, Jira comments, docs, and READMEs, even if the user doesn't ask for it.
 ---
 
 # Unslop

@@ -1,6 +1,6 @@
 ---
 name: deslop
-description: Remove AI-generated code slop and clean up code style
+description: Remove AI-generated code slop and clean up code style. Use before declaring any coding task done, before committing, and before opening a PR, even if the user doesn't ask for it.
 ---
 
 # Remove AI code slop
