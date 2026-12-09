@@ -33,6 +33,8 @@ It should use the following structure and include a paragraph on each topic.
 
 Any sections that are not relevant should be omitted.
 
+If the work belongs to a ticket, say so in the first paragraph and link to it, e.g. `Part of [PROJ-123](https://mmodal.atlassian.net/browse/PROJ-123).` Find the ticket key in the branch name, the commit messages, or the task you were given. If there is no ticket, leave this out rather than inventing one.
+
 ## Style guide
 
 It is important to follow these rules when writing a pull request description.
@@ -126,6 +128,7 @@ Review the content and ask "can this be shorter?". Then make it shorter. Do this
 
 Finally, ensure the folowing requirements are met:
 
+ - [ ] The ticket, if there is one, is linked in the first paragraph.
  - [ ] Code braces are used to wrap code e.g. `req.fetch()` or `MyClass`.
  - [ ] There are no heading elements in the document.
  - [ ] There are no lists of file changes in the document.
