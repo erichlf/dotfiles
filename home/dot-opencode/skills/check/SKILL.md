@@ -20,11 +20,11 @@ The user wants to know whether the current changes build, pass linting, and pass
    - If `pre-commit` is configured, running it on the changed files is a good lint pass.
    - If no commands can be found, ask the user once and offer to record them in `AGENTS.md`.
 3. If the build is expected to be slow (e.g. a full C++ build), say so and ask before starting.
-4. Run the build, then the linter, even if the build failed. Skip lint only if it needs build artifacts the failed build did not produce (e.g. `compile_commands.json`), and say so. Run type checks too if they are separate from the build.
+4. Run lint before the build, because it is quick. If lint needs build artifacts (e.g. `compile_commands.json`), run it after the build instead, and say so. In interactive mode, run the build even if lint failed. In non-interactive mode, a lint failure or a blocked lint stops the run (see below). Run type checks too if they are separate from the build.
 5. Lint the diff only. Prefer native diff modes: `git clang-format <merge-base>`, `clang-tidy-diff.py`. For other tools (`ruff`, `mypy`, `pyright`, `cppcheck`), run on the changed files and keep only findings whose file and line fall in the changed ranges. Decide pass/fail from the filtered findings, not the tool's exit code. For type checkers, also note how many findings were hidden outside the diff. A changed header does not trigger linting of the files that include it; the build covers that.
 6. Run the applicable tests, meaning tests that cover the changed files: changed test files, tests that import or include a changed module, and tests mapped to changed sources by naming convention or `ctest` target. Skip tests if the build is blocked or failed. Run the full suite only if the user asks or the applicable set cannot be determined, and say so first if it is likely slow. Report skipped tests and why.
 7. Report failures with file, line, and message, plus the rule ID for lint findings. Group repeated errors.
-8. If a check cannot run because of the environment (missing compiler, linter, or formatter, inactive venv, unconfigured build directory), report it as blocked, separate from a failure, and ask the user what to do. Never skip a check because a tool is missing. Skipped means the check does not apply to the change, such as no compiled code or no tests that cover it.
+8. If a check cannot run because of the environment (missing compiler, linter, or formatter, inactive venv, unconfigured build directory), report it as blocked, separate from a failure, and ask the user what to do. Never skip a check because a tool is missing. When a project states a minimum tool version (e.g. "clang-format 23 or newer", or a `clang-format-23` hint), any newer installed version satisfies it. Use it, and name the version in the report. A check is blocked only when no compatible version is installed. Skipped means the check does not apply to the change, such as no compiled code or no tests that cover it.
 
 ## Non-interactive mode
 
@@ -34,6 +34,7 @@ Use this mode when running as a subagent or unattended (for example, in the fact
 - Run slow builds without asking first.
 - If the applicable tests cannot be determined, run the full suite and say so in the report.
 - If a check cannot run because of the environment, including a missing tool, or no commands can be found, report it as `BLOCKED` instead of asking.
+- If lint fails or is `BLOCKED`, stop. Do not start the build or tests. Report them as `SKIPPED` with the reason "lint failed" or "lint blocked". Do not substitute a different lint tool for one that cannot run, other than a newer version of the same tool.
 - Always report build, lint, and tests on separate lines. Give a reason for every `SKIPPED`.
 
 ## Guardrails
