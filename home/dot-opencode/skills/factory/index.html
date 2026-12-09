@@ -34,7 +34,8 @@
   .section .round { margin-top: 3px; }
   #panel { position: fixed; top: 0; right: 0; width: 50%; height: 100%; background: #18181b; border-left: 1px solid #2c2c32;
            overflow: auto; padding: 20px; box-sizing: border-box; display: none; }
-  #panel nav a { margin-right: 10px; cursor: pointer; color: #6ea8fe; }
+  #panel a { cursor: pointer; }
+  #panel nav a { margin-right: 10px; color: #6ea8fe; }
   a { color: #6ea8fe; }
   #panel pre { background: #232328; padding: 8px; overflow: auto; }
   header a { font-weight: 400; margin-left: 16px; cursor: pointer; color: #777; }
@@ -83,12 +84,20 @@ let jobs = [], usage = [], quota = null, openKey = null;
 const CI_ICON = { passing: "✅", failing: "❌", running: "🟡", none: "⚪", unknown: "❔", skipped: "➖" };
 const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 
-function md(src) {
+function md(src, key, files = []) {
+  const open = (f, label) => `<a onclick="openJob('${key}','${f}')">${label}</a>`;
+  const links = text => text.replace(/\[([^\]]+)\]\(([^)\s]+)\)|((?:[\w~.\/-]*\/)?([\w-]+\.md))\b/g, (m, label, url, path, name) => {
+    if (label) {
+      const f = url.split("/").pop();
+      return !/^https?:/.test(url) && files.includes(f) ? open(f, label) : `<a href="${url.replace(/"/g, "&quot;")}" target="_blank">${label}</a>`;
+    }
+    return files.includes(name) && (path === name || path.includes(`/${key}/`)) ? open(name, m) : m;
+  });
   const out = [];
   for (const block of esc(src).split(/```/).entries()) {
     const [i, text] = block;
     if (i % 2) { out.push(`<pre>${text.replace(/^\w*\n/, "")}</pre>`); continue; }
-    out.push(text
+    out.push(links(text)
       .replace(/^### (.*)$/gm, "<h4>$1</h4>").replace(/^## (.*)$/gm, "<h3>$1</h3>").replace(/^# (.*)$/gm, "<h2>$1</h2>")
       .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>")
       .replace(/^[-*] (.*)$/gm, "<li>$1</li>").replace(/\n\n/g, "<p>"));
@@ -185,7 +194,7 @@ async function openJob(key, file) {
   const panel = document.getElementById("panel");
   panel.style.display = "block";
   panel.innerHTML = `<nav><a onclick="closeJob()">✕</a>${found.map(f => `<a onclick="openJob('${key}','${f}')">${f}</a>`).join("")}</nav>
-    <h2><a href="${JIRA}${key}" target="_blank">${key}</a>${j.pr ? ` · <a href="${j.pr}" target="_blank">PR</a>` : ""}</h2>${jobUsage(key)}${md(text)}`;
+    <h2><a href="${JIRA}${key}" target="_blank">${key}</a>${j.pr ? ` · <a href="${j.pr}" target="_blank">PR</a>` : ""}</h2>${jobUsage(key)}${md(text, key, found)}`;
 }
 
 function closeJob() { openKey = null; document.getElementById("panel").style.display = "none"; }
