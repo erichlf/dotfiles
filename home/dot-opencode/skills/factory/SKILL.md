@@ -58,6 +58,7 @@ Create `config.json` with these defaults if it is missing:
 ```json
 {
   "concurrency": 1,
+  "peerReviewLimit": 3,
   "status": {
     "start": "In Development",
     "review": "Code review",
@@ -156,6 +157,8 @@ If the user leaves without answering, park it.
 **Spec.** Set `stage` to `spec` and write `state.json`. Load `grilling` and grill the user about the ticket. Use triage findings from `intake.md` (affected code, root cause, approach) as recommended answers to confirm, not as settled facts. Append settled answers to `spec-notes.md` as you go, so a stopped session can resume. When the frontier is empty, write `spec.md` (goal, scope, out of scope, acceptance criteria, open questions). Show it to the user and ask for approval. After approval, post the spec text as a Jira comment.
 
 **Concurrency gate.** Count jobs in `jobs.json` with `status: active` past spec (`in-peer-review` jobs do not count). If the count is at or above `concurrency`, set this job to `queued` and stop. `/factory next` picks it up later.
+
+**Peer-review limit.** When the factory runs `next` by itself, after opening a PR or pushing a rework, it first counts jobs with `status: in-peer-review`. If the count is at or above `config.json` `peerReviewLimit`, it starts nothing and says how many PRs are waiting. This keeps new tickets from piling more PRs onto reviewers. The limit only stops new work: reworks, resumes and auto reworks of jobs already in progress still take a slot as usual, and `/factory next` typed by the user ignores it. A missing `peerReviewLimit` means no limit.
 
 **Plan.** Subagent. It loads `ponytail` and plans the smallest change that meets the spec. It writes `plan.md` with the steps, files to change, and optional **verify hints**: project-specific commands for the check step to prefer (build presets, test targets, extra checks). Hints never replace or narrow what check runs. If the repo has a `windowsBuild` entry, the plan also writes `windows: no|win64|win32|both — <reason>`, judged from the change: `win64` when the change affects code that compiles on Windows, `win32` or `both` only when it touches 32-bit-specific code or packaging. It adds `windows-only: yes — <reason>` when the change cannot affect the other platforms. A missing line means `no`. Unless the job's `windows.source` is `flag`, save the result in the job's `windows` as `targets` (`no` is `[]`, `both` is `["win64", "win32"]`), `only`, and `source: "plan"`. If the work is too large for one PR, the plan splits it into tasks. The plan lists dependencies between tasks (e.g. `T3 after T1`). The current job's task must have none, or the plan is invalid. For each task, create a Jira ticket, link it to the parent, add a `Blocks` link from each task it depends on, and create a job with status `queued`, the same `repo`, `parent: KEY`, and the spec as context. The current job keeps the first task. Post the plan text as a Jira comment, listing any new tickets.
 
