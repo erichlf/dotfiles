@@ -96,13 +96,15 @@ set -o vi
 export PATH="$PATH:$HOME/.rvm/bin"
 
 export NVM_DIR="$HOME/.nvm"
-# lazy-load nvm: sourcing it eagerly takes ~50s on WSL
-_nvm_lazy_load() {
-  unset -f nvm node npm npx
+# put the newest installed node on PATH so node, npm and global npm tools
+# work without sourcing nvm, which takes ~50s on WSL
+_node_bin=($NVM_DIR/versions/node/*/bin(Nn[-1]))
+[ -n "$_node_bin" ] && export PATH="$_node_bin:$PATH"
+unset _node_bin
+# lazy-load nvm itself
+nvm() {
+  unset -f nvm
   [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
   [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+  nvm "$@"
 }
-for _cmd in nvm node npm npx; do
-  eval "$_cmd() { _nvm_lazy_load; $_cmd \"\$@\"; }"
-done
-unset _cmd
