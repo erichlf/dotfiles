@@ -176,7 +176,7 @@ def visits_of(key, entries, estimated):
         if not visits or visits[-1][0] != e["stage"]:
             visits.append((e["stage"], e["at"]))
     return [{"ticket": key, "stage": st, "start": at, "seconds": (visits[i + 1][1] - at) // 1000, "estimated": estimated}
-            for i, (st, at) in enumerate(visits[:-1]) if st not in ("peer-review", "done")]
+            for i, (st, at) in enumerate(visits[:-1]) if st != "done"]
 
 
 def write_durations(states, db):
