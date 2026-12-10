@@ -12,11 +12,11 @@ intake → spec → plan → implement → check → review → peer-review → 
                           ↑__________|________|___________|
 ```
 
-You run as the `foreman` agent (Opus 5.5) and do intake, spec, and peer review yourself. Plan, implement, check, and review run as `general` subagents that you brief with the job directory, the worktree, and the skill to load. Launch each one with the `model` for its stage (see Models).
+You run as the `foreman` agent (Sonnet 5.5) and orchestrate: you do intake and peer review yourself. Spec, plan, implement, check, and review run as `general` subagents that you brief with the job directory, the worktree, and the skill to load. Launch each one with the `model` for its stage (see Models).
 
 Report status only when the user asks for it. The dashboard shows progress, so don't announce stage changes, verdicts, launches or pushes. Speak up unprompted only to ask a question, to say a job stopped with needs-human, or to report an error you couldn't recover from. Keep those messages to what the user has to act on.
 
-Load `unslop` before writing any prose a human reads: `spec.md`, `plan.md`, `pr.md`, Jira comments, and PR replies. Brief the plan subagent to do the same.
+Load `unslop` before writing any prose a human reads: `spec.md`, `plan.md`, `pr.md`, Jira comments, and PR replies. Brief the spec and plan subagents to do the same.
 
 All work happens on the job branch `KEY-slug`, never on `<base>`. Every push names the destination explicitly as `git push -u origin KEY-slug:KEY-slug`; never run a bare `git push`, because the repo may push each branch to the branch it tracks. Before pushing, check that `git rev-parse --abbrev-ref KEY-slug@{upstream}` is empty or `origin/KEY-slug`; if it is anything else, stop with needs-human. If a push prints that changes must go through a pull request, or `gh pr create` reports no new commits, stop with needs-human: the push may have landed on the base branch.
 
@@ -77,7 +77,8 @@ Create `config.json` with these defaults if it is missing:
     {"name": "Requirement", "direction": "outward"}
   ],
   "models": {
-    "plan": "github-copilot/claude-opus-5.5",
+    "spec": "github-copilot/claude-opus-5.5",
+    "plan": "github-copilot/claude-sonnet-5.5",
     "implement": "github-copilot/claude-sonnet-5.5",
     "check": "github-copilot/claude-haiku-5.5",
     "review": "github-copilot/claude-opus-5.5"
@@ -97,7 +98,7 @@ Create `config.json` with these defaults if it is missing:
   "reviews": [[{"reviewer": "correctness", "verdict": "fail"}, {"reviewer": "security", "verdict": null}]],
   "models": {"implement": "github-copilot/claude-opus-5.5"}, "windows": {"targets": ["win64"], "only": false, "source": "plan"},
   "pr": null, "pushedAt": null, "mergedAt": null, "mergeSha": null,
-  "peerRound": 0, "reviewStart": 0, "autoReworks": 0, "blockerOverrides": [],
+  "specSession": null, "peerRound": 0, "reviewStart": 0, "autoReworks": 0, "blockerOverrides": [],
   "sessions": [{"id": "ses_...", "stage": "check", "at": "2026-12-03T09:40:00Z"}], "updated": "2026-12-03T10:00:00Z"
 }
 ```
@@ -118,7 +119,7 @@ At the end of every stage, and after `clean`, run `python3 <this skill's directo
 
 A stage's model is the job's `models[stage]` if present, otherwise `config.json` `models[stage]`. `review` applies to all three reviewers.
 
-`--model stage=model` overrides one stage for this ticket. The flag can be repeated, and `stage` is one of `plan`, `implement`, `check`, or `review`. Reject `foreman=` (that model is fixed by the agent). A model without a `/` gets the `github-copilot/` prefix. Save overrides in the job's `models`. They persist through `resume` and `respec`, and sub-tickets created by the plan inherit them.
+`--model stage=model` overrides one stage for this ticket. The flag can be repeated, and `stage` is one of `spec`, `plan`, `implement`, `check`, or `review`. Reject `foreman=` (that model is fixed by the agent). A model without a `/` gets the `github-copilot/` prefix. Save overrides in the job's `models`. They persist through `resume` and `respec`, and sub-tickets created by the plan inherit them.
 
 At intake, check every effective model ID with the OpenCode models lookup. If any is unknown, stop before creating the worktree and name the bad ID.
 
@@ -158,7 +159,7 @@ The blocker gate also runs on `resume` and when `/factory next` picks a queued j
 
 If the user leaves without answering, park it.
 
-**Spec.** Set `stage` to `spec` and write `state.json`. Load `grilling` and grill the user about the ticket. Use triage findings from `intake.md` (affected code, root cause, approach) as recommended answers to confirm, not as settled facts. Append settled answers to `spec-notes.md` as you go, so a stopped session can resume. When the frontier is empty, write `spec.md` (goal, scope, out of scope, acceptance criteria, open questions). Show it to the user and ask for approval. After approval, post the spec text as a Jira comment.
+**Spec.** Set `stage` to `spec` and write `state.json`. Subagent, but it cannot ask the user anything, so you relay. Brief it to load `grilling` and grill the user about the ticket from `intake.md`, using triage findings (affected code, root cause, approach) as recommended answers to confirm, not as settled facts. Instead of using the question tool, it ends each round by returning the frontier as JSON ready for the question tool (`questions` with `header`, `question`, and `options`), then stops. Ask those questions with the question tool exactly as returned, without rewording, dropping, or adding any, and send the answers back to the same subagent by its `sessionID`. Record the `sessionID` in `state.json` as `specSession`. The subagent appends settled answers to `spec-notes.md` as it goes, so a stopped session can resume. When the frontier is empty, it writes `spec.md` (goal, scope, out of scope, acceptance criteria, open questions) and returns. Show `spec.md` to the user and ask for approval. If they ask for changes, send them to the same subagent and show the new `spec.md`. After approval, post the spec text as a Jira comment.
 
 **Concurrency gate.** Count jobs in `jobs.json` with `status: active` past spec (`in-peer-review` jobs do not count). If the count is at or above `concurrency`, set this job to `queued` and stop. `/factory next` picks it up later.
 
@@ -212,7 +213,7 @@ Set `status: needs-human` and use the one-line `reason` from **Why**.
 
 `resume` runs the blocker gate first and stops again if the job is still blocked. Otherwise it deletes `needs-human.md`, sets status back to `active`, and continues:
 - a blocker stop at intake continues intake from the worktree step
-- a spec that is still in progress resumes grilling from `spec-notes.md`
+- a spec that is still in progress resumes with the subagent in `specSession`; if that session is gone, a new spec subagent resumes grilling from `spec-notes.md`
 - a blocked check runs check again
 - a check or review limit resets `checkRetries`, sets `reviewStart` to the next review round, then goes to implement
 - a peer-review gate continues with peer review (asking for reviewers, then posting the PR)
@@ -220,4 +221,4 @@ Set `status: needs-human` and use the one-line `reason` from **Why**.
 - a Jenkins, approval, merge, or Jira stop at done runs done again
 - a "PR closed without merge" stop: the user reopens the PR first, or abandons the job with `/factory clean KEY`
 
-`respec` grills again starting from the existing `spec.md`, clears the plan and reviews, then continues from plan.
+`respec` runs a new spec subagent that grills again starting from the existing `spec.md`, clears the plan and reviews, then continues from plan.
