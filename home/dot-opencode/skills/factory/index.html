@@ -46,14 +46,12 @@
   #usage .controls button.on { border-color: #3b6fd4; color: #fff; }
   #usage input { background: #1c1c20; color: #ddd; border: 1px solid #2c2c32; border-radius: 4px; }
   .charts { display: flex; flex-wrap: wrap; gap: 32px; margin-bottom: 20px; }
-  .chart h4, .timeline h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #777; font-weight: 400; }
+  .chart h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #777; font-weight: 400; }
   .chart { display: flex; flex-direction: column; }
   .chart .body { display: flex; gap: 16px; align-items: center; }
   .legend { font-size: 12px; line-height: 1.7; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
   .legend span { color: #777; margin-left: 6px; }
-  .timeline { margin-bottom: 20px; }
-  .timeline text { fill: #777; font-size: 11px; }
   .quota { margin: 0 auto 20px; max-width: 600px; }
   #usage .charts { justify-content: center; }
   .quota .track { height: 14px; background: #232328; border-radius: 7px; overflow: hidden; }
@@ -79,7 +77,7 @@ const STAGES = ["intake", "spec", "plan", "implement", "check", "review", "peer-
 const LABELS = { review: "internal review" };
 const FILES = ["needs-human.md", "intake.md", "spec-notes.md", "spec.md", "plan.md", "pr.md"];
 const JIRA = "https://mmodal.atlassian.net/browse/";
-let jobs = [], usage = [], quota = null, openKey = null;
+let jobs = [], usage = [], durations = [], quota = null, openKey = null;
 
 const CI_ICON = { passing: "✅", failing: "❌", running: "🟡", none: "⚪", unknown: "❔", skipped: "➖" };
 const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
@@ -120,6 +118,7 @@ async function load() {
     jobs = next;
     usage = await fetch("usage.json", { cache: "no-store" }).then(r => r.ok ? r.json() : usage).catch(() => usage);
     quota = await fetch("quota.json", { cache: "no-store" }).then(r => r.ok ? r.json() : quota).catch(() => quota);
+    durations = await fetch("durations.json", { cache: "no-store" }).then(r => r.ok ? r.json() : durations).catch(() => durations);
     render();
     renderUsage();
   } finally {
@@ -204,9 +203,22 @@ const TOKEN_LABELS = { input: "Input", output: "Output", reasoning: "Reasoning",
 const tok = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : Math.round(n / 1e3) + "k";
 
 function jobUsage(key) {
-  const rows = usage.filter(r => r.ticket === key);
-  if (!rows.length) return "";
-  return `<div class="charts">${pie("By stage", stageSlices(rows))}${tokenPie(rows)}</div>`;
+  const rows = usage.filter(r => r.ticket === key), times = durations.filter(d => d.ticket === key);
+  if (!rows.length && !times.length) return "";
+  return `<div class="charts">${rows.length ? pie("By stage", stageSlices(rows)) + tokenPie(rows) : ""}${times.length ? timePie("Time by stage", times) : ""}</div>`;
+}
+
+const dur = s => s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.round(s / 60)}m`;
+
+function timePie(title, times) {
+  const items = STAGES.map(st => {
+    const per = new Map();
+    for (const d of times) if (d.stage === st) per.set(d.ticket, (per.get(d.ticket) || 0) + d.seconds);
+    const jobs = per.size, value = jobs ? [...per.values()].reduce((a, v) => a + v, 0) / jobs : 0;
+    return { label: st, value, jobs, color: STAGE_COLORS[st] };
+  }).filter(s => s.jobs);
+  items.forEach(s => s.note = `${dur(s.value)} avg over ${s.jobs} job${s.jobs > 1 ? "s" : ""}`);
+  return pie(title, items, dur);
 }
 
 function tokenPie(rows) {
@@ -233,7 +245,7 @@ function slices(rows, by) {
   return [...m.values()];
 }
 
-const detail = s => `${s.cost === undefined ? "" : `$${s.cost.toFixed(2)} · `}${tok(s.tokens)} tokens`;
+const detail = s => s.note || `${s.cost === undefined ? "" : `$${s.cost.toFixed(2)} · `}${tok(s.tokens)} tokens`;
 
 function tip(s, total) {
   return `<title>${attr(`${s.label}: ${detail(s)}${total ? ` · ${(100 * s.value / total).toFixed(1)}%` : ""}`)}</title>`;
@@ -253,43 +265,6 @@ function pie(title, items, f = fmt) {
   }).join("");
   const legend = items.map(s => `<div title="${attr(detail(s))}"><i style="background:${s.color}"></i>${esc(s.label)}<span>${f(s.value)} · ${total ? Math.round(100 * s.value / total) : 0}%</span></div>`).join("");
   return `<div class="chart"><h4>${title}</h4><div class="body"><svg width="180" height="180">${paths}</svg><div class="legend">${legend}</div></div></div>`;
-}
-
-function timeline(rows) {
-  const day = t => new Date(new Date(t).toDateString());
-  const fromV = document.getElementById("from").value, toV = document.getElementById("to").value;
-  const start = fromV ? new Date(fromV + "T00:00") : day(Math.min(...rows.map(r => r.at)));
-  const end = toV ? new Date(toV + "T00:00") : day(Date.now());
-  const weekly = (end - start) / 864e5 > 60;
-  const bucket = t => { const d = day(t); if (weekly) d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
-  const keys = [];
-  for (let d = new Date(bucket(start)); d <= end; d.setDate(d.getDate() + (weekly ? 7 : 1))) keys.push(d.getTime());
-  const stages = [...STAGES, "unknown"].filter(s => rows.some(r => r.stage === s));
-  const data = new Map(keys.map(k => [k, Object.fromEntries(stages.map(s => [s, { label: s, value: 0, cost: 0, tokens: 0 }]))]));
-  for (const r of rows) {
-    const b = data.get(bucket(r.at));
-    if (!b) continue;
-    const s = b[r.stage];
-    s.value += measure(r); s.cost += r.cost; s.tokens += NUMS.reduce((a, n) => a + r[n], 0);
-  }
-  const max = Math.max(...[...data.values()].map(b => Object.values(b).reduce((a, s) => a + s.value, 0)), 1e-9);
-  const W = 1000, H = 200, L = 60, B = 20, bw = (W - L) / keys.length;
-  const every = Math.ceil(keys.length / 12);
-  const bars = keys.map((k, i) => {
-    let y = H - B;
-    const label = new Date(k).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    const segs = stages.map(st => {
-      const s = data.get(k)[st];
-      if (!s.value) return "";
-      const h = (H - B - 10) * s.value / max;
-      y -= h;
-      return `<rect x="${L + i * bw + 1}" y="${y}" width="${Math.max(bw - 2, 1)}" height="${h}" fill="${STAGE_COLORS[st]}">${tip({ ...s, label: `${weekly ? "Week of " : ""}${label} · ${st}` }, 0)}</rect>`;
-    }).join("");
-    return segs + (i % every ? "" : `<text x="${L + i * bw + bw / 2}" y="${H - 5}" text-anchor="middle">${label}</text>`);
-  }).join("");
-  const axis = `<text x="${L - 6}" y="14" text-anchor="end">${fmt(max)}</text><text x="${L - 6}" y="${H - B}" text-anchor="end">0</text>
-    <line x1="${L}" y1="${H - B}" x2="${W}" y2="${H - B}" stroke="#2c2c32"/>`;
-  return `<div class="timeline"><h4>Usage per ${weekly ? "week" : "day"}</h4><svg viewBox="0 0 ${W} ${H}" width="100%">${axis}${bars}</svg></div>`;
 }
 
 function quotaBar() {
@@ -319,7 +294,8 @@ function renderCharts(rows) {
       { label: `Other (${rest.length})`, value: 0, cost: 0, tokens: 0 })];
   }
   tickets.forEach((s, i) => s.color = PALETTE[i]);
-  return `<div class="charts">${pie("By stage", stages)}${pie("By ticket", tickets)}${tokenPie(rows)}</div>${timeline(rows)}`;
+  const times = durations.filter(d => inRange({ at: d.start }));
+  return `<div class="charts">${pie("By stage", stages)}${pie("By ticket", tickets)}${tokenPie(rows)}${times.length ? timePie("Avg time by stage", times) : ""}</div>`;
 }
 function inRange(r) {
   const from = document.getElementById("from").value, to = document.getElementById("to").value;

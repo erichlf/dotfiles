@@ -143,6 +143,25 @@ def main():
     write_json(FACTORY / "usage.json", rows)
     for key in states:
         write_json(FACTORY / "jobs" / key / "usage.json", [r for r in rows if r["ticket"] == key])
+    write_durations(states)
+
+
+def write_durations(states):
+    """Write finished stage visits per job; the open visit and waiting stages are left out."""
+    out = []
+    for key, s in states.items():
+        visits = []
+        for e in sorted((e for e in s.get("sessions") or [] if e.get("at") and e.get("stage")), key=lambda e: e["at"]):
+            if not visits or visits[-1][0] != e["stage"]:
+                visits.append((e["stage"], ms(e["at"])))
+        out += [{"ticket": key, "stage": st, "start": at, "seconds": (visits[i + 1][1] - at) // 1000}
+                for i, (st, at) in enumerate(visits[:-1]) if st not in ("peer-review", "done")]
+    try:
+        out += [d for d in json.loads((FACTORY / "durations.json").read_text()) if d["ticket"] not in states]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    out.sort(key=lambda d: d["start"])
+    write_json(FACTORY / "durations.json", out)
 
 
 def write_quota():
