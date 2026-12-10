@@ -22,7 +22,7 @@ All work happens on the job branch `KEY-slug`, never on `<base>`. Every push nam
 
 | Command | Does |
 |---|---|
-| `/factory KEY [--model stage=model ...] [--windows no\|win64\|win32\|both]` | Start a job for Jira ticket KEY in the current repo |
+| `/factory KEY [--model stage=model ...] [--windows no\|win64\|win32\|both]` | Intake Jira ticket KEY in the current repo, then leave the job `queued` for `/factory next`, which starts spec |
 | `/factory resume KEY` | Continue a `needs-human` job from where it stopped |
 | `/factory respec KEY` | Reopen the spec, then rerun everything after it |
 | `/factory next [KEY]` | Take the `queued` job KEY, or the oldest `queued` job if no KEY is given, if under the concurrency limit (see Blocker gate). Reject a KEY whose job is not `queued` |
@@ -141,6 +141,8 @@ Before creating the worktree, check the triage gate:
 After the triage gate passes, and still before creating the worktree, run the blocker gate.
 
 Resolve every intake question (repo, base, gates, stale queued job) and finish intake before spec starts. Never ask intake and spec questions in the same round.
+
+`/factory KEY` stops after intake. Set `stage` to `spec` and `status` to `queued`, run `usage.py`, and report that the job is ready for spec. `/factory next` picks it up and starts spec. Spec itself doesn't count toward `concurrency`; the concurrency gate after spec does.
 
 **Stale queued job.** When `next` picks a queued job, re-read the ticket before intake. If the ticket changed after the job was queued (its `updated` time is later, or it has newer description or comments), check that the job's `repo`, `base`, and any spec carried over from the parent still fit the ticket. If any does not, ask the user about that alone before creating the worktree. Save the answer to `state.json`, and move a stale carried-over spec aside as `spec-<parent>.md` instead of using it.
 
