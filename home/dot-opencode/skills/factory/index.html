@@ -148,7 +148,7 @@ function card(j) {
   return `<div class="card ${j.status}" onclick="openJob('${j.key}')">
     <div class="key"><a href="${JIRA}${j.key}" target="_blank" onclick="event.stopPropagation()">${j.key}</a>${merged}</div><div>${esc(j.title || "")}</div>
     <div class="meta">${(j.repo || "").split("/").pop()}${j.parent ? " · ↑" + j.parent : ""}</div>
-    <div class="sections">${checks}${rounds}</div><div class="prline">${merged ? "" : j.pr ? `<a class="tag" href="${j.pr}" target="_blank" onclick="event.stopPropagation()">PR r${(j.peerRound || 0) + 1}</a>`
+    <div class="sections">${checks}${rounds}</div><div class="prline">${j.pr ? `<a class="tag" href="${j.pr}" target="_blank" onclick="event.stopPropagation()">PR r${(j.peerRound || 0) + 1}</a>`
       : j.peerRound ? `<span class="tag">PR r${j.peerRound + 1}</span>` : ""}${auto}${badge}</div>${j.status === "needs-human" ? `<div class="reason">${esc(j.reason || "needs human")}</div>` : ""}
   </div>`;
 }
