@@ -143,19 +143,50 @@ def main():
     write_json(FACTORY / "usage.json", rows)
     for key in states:
         write_json(FACTORY / "jobs" / key / "usage.json", [r for r in rows if r["ticket"] == key])
-    write_durations(states)
+    write_durations(states, db)
 
 
-def write_durations(states):
+STAGE_SET = re.compile(r"""stage['"\\]*\]?\s*[=:]\s*\\*['"]([a-z-]+)""")
+STAGE_NAMES = {"intake", "spec", "plan", "implement", "check", "review", "peer-review", "done"}
+
+
+def guessed_stages(db, keys):
+    """Estimate stage changes from foreman tool calls that write one job's state.json."""
+    key_re = re.compile(r"\b(?:%s)\b" % "|".join(map(re.escape, keys)))
+    events = {}
+    for (data,) in db.execute("select data from session_message where type = 'assistant' and data like '%state.json%'"):
+        m = json.loads(data)
+        for c in m.get("content") or []:
+            if c.get("type") != "tool":
+                continue
+            text = json.dumps(c.get("input") or (c.get("state") or {}).get("input") or {})
+            found = set(key_re.findall(text))
+            if len(found) != 1 or "state.json" not in text or "opencode.db" in text:
+                continue
+            key = found.pop()
+            for stage in STAGE_SET.findall(text):
+                if stage in STAGE_NAMES:
+                    events.setdefault(key, []).append({"stage": stage, "at": m["time"]["created"]})
+    return events
+
+
+def visits_of(key, entries, estimated):
+    visits = []
+    for e in sorted(entries, key=lambda e: e["at"]):
+        if not visits or visits[-1][0] != e["stage"]:
+            visits.append((e["stage"], e["at"]))
+    return [{"ticket": key, "stage": st, "start": at, "seconds": (visits[i + 1][1] - at) // 1000, "estimated": estimated}
+            for i, (st, at) in enumerate(visits[:-1]) if st not in ("peer-review", "done")]
+
+
+def write_durations(states, db):
     """Write finished stage visits per job; the open visit and waiting stages are left out."""
     out = []
+    missing = [k for k, s in states.items() if not s.get("sessions")]
+    guessed = guessed_stages(db, missing) if missing else {}
     for key, s in states.items():
-        visits = []
-        for e in sorted((e for e in s.get("sessions") or [] if e.get("at") and e.get("stage")), key=lambda e: e["at"]):
-            if not visits or visits[-1][0] != e["stage"]:
-                visits.append((e["stage"], ms(e["at"])))
-        out += [{"ticket": key, "stage": st, "start": at, "seconds": (visits[i + 1][1] - at) // 1000}
-                for i, (st, at) in enumerate(visits[:-1]) if st not in ("peer-review", "done")]
+        recorded = [{"stage": e["stage"], "at": ms(e["at"])} for e in s.get("sessions") or [] if e.get("at") and e.get("stage")]
+        out += visits_of(key, recorded, False) if recorded else visits_of(key, guessed.get(key, []), True)
     try:
         out += [d for d in json.loads((FACTORY / "durations.json").read_text()) if d["ticket"] not in states]
     except (OSError, ValueError, KeyError, TypeError):

@@ -212,12 +212,12 @@ const dur = s => s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 6
 
 function timePie(title, times) {
   const items = STAGES.map(st => {
-    const per = new Map();
-    for (const d of times) if (d.stage === st) per.set(d.ticket, (per.get(d.ticket) || 0) + d.seconds);
+    const per = new Map(), est = new Set();
+    for (const d of times) if (d.stage === st) { per.set(d.ticket, (per.get(d.ticket) || 0) + d.seconds); if (d.estimated) est.add(d.ticket); }
     const jobs = per.size, value = jobs ? [...per.values()].reduce((a, v) => a + v, 0) / jobs : 0;
-    return { label: st, value, jobs, color: STAGE_COLORS[st] };
+    return { label: st, value, jobs, est: est.size, color: STAGE_COLORS[st] };
   }).filter(s => s.jobs);
-  items.forEach(s => s.note = `${dur(s.value)} avg over ${s.jobs} job${s.jobs > 1 ? "s" : ""}`);
+  items.forEach(s => s.note = `${dur(s.value)} avg over ${s.jobs} job${s.jobs > 1 ? "s" : ""}${s.est ? ` (${s.est} estimated)` : ""}`);
   return pie(title, items, dur);
 }
 
