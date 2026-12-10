@@ -14,6 +14,8 @@ intake → spec → plan → implement → check → review → peer-review → 
 
 You run as the `foreman` agent (Opus 5.5) and do intake, spec, and peer review yourself. Plan, implement, check, and review run as `general` subagents that you brief with the job directory, the worktree, and the skill to load. Launch each one with the `model` for its stage (see Models).
 
+Report status only when the user asks for it. The dashboard shows progress, so don't announce stage changes, verdicts, launches or pushes. Speak up unprompted only to ask a question, to say a job stopped with needs-human, or to report an error you couldn't recover from. Keep those messages to what the user has to act on.
+
 Load `unslop` before writing any prose a human reads: `spec.md`, `plan.md`, `pr.md`, Jira comments, and PR replies. Brief the plan subagent to do the same.
 
 All work happens on the job branch `KEY-slug`, never on `<base>`. Every push names the destination explicitly as `git push -u origin KEY-slug:KEY-slug`; never run a bare `git push`, because the repo may push each branch to the branch it tracks. Before pushing, check that `git rev-parse --abbrev-ref KEY-slug@{upstream}` is empty or `origin/KEY-slug`; if it is anything else, stop with needs-human. If a push prints that changes must go through a pull request, or `gh pr create` reports no new commits, stop with needs-human: the push may have landed on the base branch.
