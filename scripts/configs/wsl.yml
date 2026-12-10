@@ -48,7 +48,7 @@ functions:
 npm:
   - neovim
   - tree-sitter
-  - opencode-ai
+  - @opencode/cli
 pip3:
   - debugpy
   - neovim
@@ -60,6 +60,5 @@ functions:
   - install_starship
   - install_lazygit
   - install_yazi
-  - install_opencode
   - install_gh
   - install_herdr

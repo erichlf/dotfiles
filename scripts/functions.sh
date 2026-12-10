@@ -255,10 +255,6 @@ function sudo_rules() {
   return 0
 }
 
-function install_opencode() {
-  curl -fsSL https://opencode.ai/v2/install | bash
-}
-
 function install_wezterm() {
   curl -fsSL https://apt.fury.io/wez/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/wezterm-fury.gpg
   sudo chmod 644 /usr/share/keyrings/wezterm-fury.gpg
