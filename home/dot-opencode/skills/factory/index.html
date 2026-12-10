@@ -134,7 +134,7 @@ function card(j) {
       return `<span class="chip dot ${c[p] || (c.verdict ? "" : "running")}" title="${title}" onclick="event.stopPropagation(); openJob('${j.key}','check-r${i + 1}.md')"></span>`;
     }).join("")}</div>`));
   const rounds = section("review", (j.reviews || []).map((r, i) =>
-    `<div class="round">${r.map(c => `<span class="chip dot ${c.verdict || ""}" title="${c.reviewer}: ${c.verdict || "pending"}${c.model ? " · " + c.model.split("/").pop() : ""}" onclick="event.stopPropagation(); openJob('${j.key}','review-r${i + 1}-${c.reviewer}.md')"></span>`).join("")}</div>`));
+    `<div class="round">${r.map(c => `<span class="chip dot ${c.verdict || "running"}" title="${c.reviewer}: ${c.verdict || "pending"}${c.model ? " · " + c.model.split("/").pop() : ""}" onclick="event.stopPropagation(); openJob('${j.key}','review-r${i + 1}-${c.reviewer}.md')"></span>`).join("")}</div>`));
   const ci = j.ci && CI_ICON[j.ci.state];
   const ciTitle = j.ci ? esc(`Jenkins: ${j.ci.state}${j.ci.reason ? " · " + j.ci.reason : ""}`).replace(/"/g, "&quot;") : "";
   const badge = !ci ? "" : j.ci.url
