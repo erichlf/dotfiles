@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Human-in-the-loop software factory. Runs a Jira ticket through intake, spec, plan, implement, check, internal review, and peer review. Use for /factory commands (run, resume, respec, next, dashboard, clean).
+description: Human-in-the-loop software factory. Runs a Jira ticket through intake, spec, plan, implement, check, internal review, and peer review. Use for /factory commands (run, resume, respec, next, dashboard, clean, diff).
 ---
 
 # Skill: factory
@@ -30,6 +30,7 @@ All work happens on the job branch `KEY-slug`, never on `<base>`. Every push nam
 | `/factory done KEY` | Peer review is complete: merge the PR, move the ticket on, and finish the job |
 | `/factory dashboard` | Start the dashboard and print its URL |
 | `/factory clean KEY` | Remove the worktrees and branches of a finished job, including the Windows ones (`win-build.py KEY --clean`) |
+| `/factory diff KEY` | Open the job's changes in meld (see Diff) |
 
 Every command starts the dashboard first if it is not already running. Every command that takes a KEY then runs **PR sync** for that job only (see below); commands without a KEY sync nothing.
 
@@ -184,6 +185,10 @@ If the user leaves without answering, park it.
 3. **Jira.** Look up the target status as `status.done[issuetype]`. If the type is missing, ask the user and save the answer to `config.json`; if they leave without answering, stop with needs-human. If the ticket is already at the target, or its status category is Done, skip to step 4; never move a ticket backwards. Otherwise walk the path `status.start` → `status.review` → target, starting from the ticket's current status on that path. For each hop, pick the one transition whose target status is the next status on the path. If none or more than one matches, or the ticket's status is not on the path, stop with needs-human. Stop with needs-human after 5 hops. Fill required fields on a hop: the reviewer field with the stored reviewer `jiraAccountId`s (as in peer review), and Resolution with `Done`. If any other field is required, or it is unclear what to fill, stop with needs-human. A stop here sets `reason` to "merged, Jira transition failed: <detail>".
 4. **Comment.** Post the Jira comment "Merged <PR> as <short mergeSha> into <base>." Skip it if an identical factory comment already exists.
 5. **Finish.** If the repo has a `windowsBuild` entry, run `python3 <this skill's directory>/win-build.py KEY --clean`. Remove the worktree and the local branch, then set status to `done`.
+
+## Diff
+
+`/factory diff KEY` only reads; it never changes `state.json`, the stage, or `sessions`. If `meld` is not installed, say so and stop. In the job's `repo`, pick the range: if `mergeSha` is set, use `mergeSha^1 mergeSha`; otherwise, if the branch exists, use `<base>...KEY-slug` (use `origin/<base>` if there is no local `<base>`); otherwise stop and say there is nothing to diff. Run `git difftool --dir-diff --no-prompt --tool=meld <range>` in the background so the session is not blocked, then print the range you opened.
 
 ## needs-human
 
