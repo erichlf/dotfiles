@@ -60,6 +60,7 @@ pip3:
 npm:
   - neovim
   - tree-sitter
+  - @opencode/cli
 functions:
   - install_fonts
   - zsh_extras
@@ -69,5 +70,4 @@ functions:
   - install_devcontainer_cli
   - increase_network_kernel_mem
   - sudo_rules
-  - install_opencode
   - install_herdr_app
