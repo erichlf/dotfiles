@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Poll GitHub for a factory job's Jenkins result and write ~/.factory/jobs/KEY/ci.json.
 
-Usage: ci-poll.py KEY [--once | --wait]
+Usage: ci-poll.py KEY [--once]
   --once  fetch a single time, write ci.json, print the state, and exit.
-  --wait  poll in the foreground until final or timed out, print the state, and exit.
 """
 import json, os, re, signal, subprocess, sys, time
 from datetime import datetime, timezone
@@ -98,7 +97,7 @@ def main():
     args = sys.argv[1:]
     if not args:
         sys.exit(__doc__)
-    key, once, wait = args[0], "--once" in args, "--wait" in args
+    key, once = args[0], "--once" in args
     job_dir = os.path.join(FACTORY, "jobs", key)
     state = read_json(os.path.join(job_dir, "state.json"), {})
     pr = state.get("pr")
@@ -108,7 +107,7 @@ def main():
     pattern = per_repo(config.get("ciContextPattern", "jenkins"), state.get("repo"), "jenkins")
     if pattern is None:
         write_ci(job_dir, {"state": "skipped"})
-        if once or wait:
+        if once:
             print("skipped")
         return
 
@@ -119,19 +118,16 @@ def main():
         return
 
     pid_file = os.path.join(job_dir, "ci-poll.pid")
-    if not wait:
-        try:
-            os.kill(int(open(pid_file).read()), signal.SIGTERM)
-        except (OSError, ValueError):
-            pass
-        with open(pid_file, "w") as f:
-            f.write(str(os.getpid()))
+    try:
+        os.kill(int(open(pid_file).read()), signal.SIGTERM)
+    except (OSError, ValueError):
+        pass
+    with open(pid_file, "w") as f:
+        f.write(str(os.getpid()))
 
     minutes = config.get("ciTimeoutMinutes", 120)
-    deadline = deadline_for(state, minutes)
-    if not wait:
-        # A background poller starts right after a push, so never count from an older push time.
-        deadline = max(deadline, time.time() + 60 * minutes)
+    # A background poller starts right after a push, so never count from an older push time.
+    deadline = max(deadline_for(state, minutes), time.time() + 60 * minutes)
     try:
         while True:
             result = fetch(pr, pattern)
@@ -142,10 +138,8 @@ def main():
                 break
             time.sleep(INTERVAL)
     finally:
-        if not wait and read_json(pid_file, None) == os.getpid():
+        if read_json(pid_file, None) == os.getpid():
             os.remove(pid_file)
-    if wait:
-        print(result["state"])
 
 
 if __name__ == "__main__":
