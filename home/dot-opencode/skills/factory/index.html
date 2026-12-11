@@ -229,7 +229,7 @@ function tokenPie(rows) {
 
 let range = "all", metric = "cost";
 const STAGE_COLORS = { intake: "#6e7681", spec: "#8957e5", plan: "#3b6fd4", implement: "#30a46c", check: "#d18f00",
-  review: "#e5484d", "peer-review": "#2bb3c0", done: "#999", unknown: "#4a4a52" };
+  review: "#e5484d", "peer-review": "#2bb3c0", done: "#999", unknown: "#4a4a52", other: "#8a6d3b" };
 const PALETTE = ["#3b6fd4", "#30a46c", "#e5a50a", "#e5484d", "#8957e5", "#2bb3c0", "#d16fb2", "#8ca33a", "#4a4a52"];
 const measure = r => metric === "cost" ? r.cost : NUMS.reduce((s, n) => s + r[n], 0);
 const fmt = v => metric === "cost" ? "$" + v.toFixed(2) : tok(v);
@@ -270,11 +270,19 @@ function pie(title, items, f = fmt) {
 function quotaBar() {
   if (!quota || quota.unlimited || !quota.entitlement) return "";
   const pct = 100 * quota.used / quota.entitlement;
-  const color = pct >= 90 ? "#e5484d" : pct >= 75 ? "#e5a50a" : "#30a46c";
+  const byStage = {};
+  usage.forEach(r => { byStage[r.stage] = (byStage[r.stage] || 0) + r.cost; });
+  const total = Object.values(byStage).reduce((x, y) => x + y, 0) || 1;
+  const order = [...STAGES, "unknown", "other"], parts = Object.keys(byStage).filter(k => byStage[k] > 0)
+    .sort((x, y) => order.indexOf(x) - order.indexOf(y));
+  const whole = Math.max(quota.entitlement, quota.used), share = k => (quota.used / whole) * 100 * byStage[k] / total;
+  const unused = 100 - 100 * quota.used / whole;
+  const segs = parts.map(k => `<div title="${k}: ${share(k).toFixed(1)}% of credits" style="width:${share(k)}%;background:${STAGE_COLORS[k] || "#4a4a52"}"></div>`).join("")
+    + `<div title="unused: ${unused.toFixed(1)}%" style="width:${unused}%"></div>`;
   const reset = quota.resetDate ? ` · resets ${new Date(quota.resetDate + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "";
   const checked = quota.checkedAt ? ` · checked ${new Date(quota.checkedAt).toLocaleString()}` : "";
   return `<div class="quota"><h4 style="margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#777;font-weight:400">Copilot premium credits this month</h4>
-    <div class="track"><div class="fill" style="width:${Math.min(pct, 100)}%;background:${color}"></div></div>
+    <div class="track"><div style="display:flex;width:100%;height:100%">${segs}</div></div>
     <div class="meta">${quota.used.toLocaleString()} of ${quota.entitlement.toLocaleString()} used (${pct.toFixed(1)}%)${quota.overage ? ` · ${quota.overage.toLocaleString()} over` : ""}${reset}${checked}</div></div>`;
 }
 
