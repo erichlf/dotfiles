@@ -33,7 +33,7 @@ It should use the following structure and include a paragraph on each topic.
 
 Any sections that are not relevant should be omitted.
 
-If the work belongs to a ticket, say so in the first paragraph and link to it, e.g. `Part of [PROJ-123](https://mmodal.atlassian.net/browse/PROJ-123).` Find the ticket key in the branch name, the commit messages, or the task you were given. If there is no ticket, leave this out rather than inventing one.
+If the work belongs to a ticket, say so in the first paragraph and link to it. Use `Implements [PROJ-123](https://mmodal.atlassian.net/browse/PROJ-123).` when the PR delivers the whole ticket, and `Part of [PROJ-123](...)` only when it delivers part of it. Name a parent ticket separately, e.g. `Implements [PROJ-123](...), part of [PROJ-100](...).` Find the ticket key in the branch name, the commit messages, or the task you were given. If there is no ticket, leave this out rather than inventing one.
 
 ## Style guide
 
