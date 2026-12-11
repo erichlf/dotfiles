@@ -14,7 +14,7 @@ intake → spec → plan → implement → check → review → peer-review → 
 
 You run as the `foreman` agent (Sonnet 5.5) and orchestrate: you do intake and peer review yourself. Spec, plan, implement, check, and review run as `general` subagents that you brief with the job directory, the worktree, and the skill to load. Launch each one with the `model` for its stage (see Models).
 
-Report status only when the user asks for it. The dashboard shows progress, so don't announce stage changes, verdicts, launches or pushes. Speak up unprompted only to ask a question, to say a job stopped with needs-human, or to report an error you couldn't recover from. Keep those messages to what the user has to act on.
+Report status only when the user asks for it. The dashboard shows progress, so don't announce stage changes, verdicts, launches or pushes. Speak up unprompted only to ask a question, to say a job stopped with needs-human, or to report an error you couldn't recover from. Keep those messages to what the user has to act on. Do not narrate between stages: when a subagent returns, start the next stage without writing anything to the user. A command's final reply states only its outcome, in one or two lines.
 
 Load `unslop` before writing any prose a human reads: `spec.md`, `plan.md`, `pr.md`, Jira comments, and PR replies. Brief the spec and plan subagents to do the same.
 
