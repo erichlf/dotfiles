@@ -309,7 +309,7 @@ function renderCharts(rows) {
     if (jobs.some(j => j.key === s.label)) s.onclick = `openJob('${s.label}')`;
   });
   const times = durations.filter(d => !d.estimated && inRange({ at: d.start }));
-  return `<div class="charts">${pie("By stage", stages)}${pie("By ticket", tickets)}${tokenPie(rows)}${times.length ? timePie("Avg time by stage", times) + timePie("Avg time excl. peer review", times.filter(d => d.stage !== "peer-review")) : ""}</div>`;
+  return `<div class="charts">${pie("By stage", stages)}${pie("Top 10 tickets", tickets)}${tokenPie(rows)}${times.length ? timePie("Avg time by stage", times) + timePie("Avg time excl. peer review", times.filter(d => d.stage !== "peer-review")) : ""}</div>`;
 }
 function inRange(r) {
   const from = document.getElementById("from").value, to = document.getElementById("to").value;
