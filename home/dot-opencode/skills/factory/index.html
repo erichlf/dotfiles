@@ -230,7 +230,7 @@ function tokenPie(rows) {
 let range = "all", metric = "cost";
 const STAGE_COLORS = { intake: "#6e7681", spec: "#8957e5", plan: "#3b6fd4", implement: "#30a46c", check: "#d18f00",
   review: "#e5484d", "peer-review": "#2bb3c0", done: "#999", unknown: "#4a4a52", other: "#8a6d3b" };
-const PALETTE = ["#3b6fd4", "#30a46c", "#e5a50a", "#e5484d", "#8957e5", "#2bb3c0", "#d16fb2", "#8ca33a", "#4a4a52"];
+const PALETTE = ["#3b6fd4", "#30a46c", "#e5a50a", "#e5484d", "#8957e5", "#2bb3c0", "#d16fb2", "#8ca33a", "#f76b15", "#4a4a52"];
 const measure = r => metric === "cost" ? r.cost : NUMS.reduce((s, n) => s + r[n], 0);
 const fmt = v => metric === "cost" ? "$" + v.toFixed(2) : tok(v);
 const attr = s => esc(s).replace(/"/g, "&quot;");
@@ -295,12 +295,7 @@ function stageSlices(rows) {
 
 function renderCharts(rows) {
   const stages = stageSlices(rows.filter(r => r.stage !== "other" && r.stage !== "unknown"));
-  let tickets = slices(rows.filter(r => r.ticket !== "other"), r => r.ticket).sort((a, b) => b.value - a.value);
-  if (tickets.length > 9) {
-    const rest = tickets.slice(8);
-    tickets = [...tickets.slice(0, 8), rest.reduce((o, s) => ({ ...o, value: o.value + s.value, cost: o.cost + s.cost, tokens: o.tokens + s.tokens }),
-      { label: `Other (${rest.length})`, value: 0, cost: 0, tokens: 0 })];
-  }
+  const tickets = slices(rows.filter(r => r.ticket !== "other"), r => r.ticket).sort((a, b) => b.value - a.value).slice(0, 10);
   tickets.forEach((s, i) => s.color = PALETTE[i]);
   const times = durations.filter(d => !d.estimated && inRange({ at: d.start }));
   return `<div class="charts">${pie("By stage", stages)}${pie("By ticket", tickets)}${tokenPie(rows)}${times.length ? timePie("Avg time by stage", times) + timePie("Avg time excl. peer review", times.filter(d => d.stage !== "peer-review")) : ""}</div>`;
