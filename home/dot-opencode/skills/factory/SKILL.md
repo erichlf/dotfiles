@@ -24,7 +24,7 @@ All work happens on the job branch `KEY-slug`, never on `<base>`. Every push nam
 
 | Command | Does |
 |---|---|
-| `/factory KEY [--model stage=model ...] [--windows no\|win64\|win32\|both]` | Intake Jira ticket KEY in the current repo, then leave the job `queued` for `/factory next`, which starts spec |
+| `/factory KEY [REPO] [--model stage=model ...] [--windows no\|win64\|win32\|both]` | Intake Jira ticket KEY in REPO (asked for if omitted), then leave the job `queued` for `/factory next`, which starts spec |
 | `/factory resume KEY` | Continue a `needs-human` job from where it stopped |
 | `/factory respec KEY` | Reopen the spec, then rerun everything after it |
 | `/factory next [KEY]` | Take the `queued` job KEY, or the oldest `queued` job if no KEY is given, if under the concurrency limit (see Blocker gate). Reject a KEY whose job is not `queued` |
@@ -125,11 +125,15 @@ At intake, check every effective model ID with the OpenCode models lookup. If an
 
 `--windows no|win64|win32|both` sets the job's Windows build and overrides the plan. Save it in the job's `windows` with `source: "flag"`. It persists through `resume` and `respec`. Reject it if the repo has no `windowsBuild` entry.
 
+## Repo
+
+`REPO` is the second positional argument of `/factory KEY`: a path, or a name. A name matches the basename of a repo already in `jobs.json` or `config.json`, or a directory of that name under the current directory or `~`. If it matches more than one repo, or none, ask. If no REPO is given, ask with the question tool, offering the current directory's repo (if any) and the repos from `jobs.json` as options. Check the answer with `git -C <path> rev-parse --show-toplevel` and record that as `repo`. From then on, run every git command for the job with `git -C <repo>` or inside the worktree, never in the session's directory.
+
 ## Stages
 
 **Dashboard.** Copy `index.html` from this skill's directory to `~/.factory/` if it is missing or different. If `curl -s localhost:4747` fails, start `python3 -m http.server 4747 -d ~/.factory` in the background. Print `http://localhost:4747`.
 
-**Intake.** Load the `jira` skill and read the ticket. Record the repo (`git rev-parse --show-toplevel`). Pick the base branch: `develop` if it exists (locally or on `origin`), otherwise `main`. Record it as `base` in `state.json`. Add `.worktrees/` to `.git/info/exclude`, then `git worktree add --no-track .worktrees/KEY -b KEY-slug <base>` (use `origin/<base>` if there is no local `<base>`). `--no-track` keeps the new branch from tracking the base branch. Write `intake.md` (ticket summary, description, acceptance criteria, comments). Move the ticket to `status.start`. Add KEY to `jobs.json`.
+**Intake.** Load the `jira` skill and read the ticket. Resolve the repo (see Repo). Pick the base branch: `develop` if it exists (locally or on `origin`), otherwise `main`. Record it as `base` in `state.json`. Add `.worktrees/` to `.git/info/exclude`, then `git worktree add --no-track .worktrees/KEY -b KEY-slug <base>` (use `origin/<base>` if there is no local `<base>`). `--no-track` keeps the new branch from tracking the base branch. Write `intake.md` (ticket summary, description, acceptance criteria, comments). Move the ticket to `status.start`. Add KEY to `jobs.json`.
 
 Read every ticket comment in order. In `intake.md`, add a `## Comments` section with each comment's author, date, and full text, untruncated; link attachments rather than downloading them. Leave out the factory's own comments (spec, plan, PR link, rework) and list them on one "prior factory activity" line. A triage comment starts with `**Triage: <verdict>**`. Summarise the latest one at the top of the section.
 
