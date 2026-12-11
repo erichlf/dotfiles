@@ -38,6 +38,9 @@
   #panel nav a { margin-right: 10px; color: #6ea8fe; }
   a { color: #6ea8fe; }
   #panel pre { background: #232328; padding: 8px; overflow: auto; }
+  .spinner { width: 28px; height: 28px; margin: 60px auto; border: 3px solid #2c2c32; border-top-color: #6ea8fe;
+             border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   header a { font-weight: 400; margin-left: 16px; cursor: pointer; color: #777; }
   header a.on { color: #ddd; }
   #usage { padding: 0 20px 20px; display: none; max-width: 1400px; margin: 0 auto; }
@@ -179,8 +182,13 @@ function render() {
   for (const [k, c] of cardEls) if (!seen.has(k)) { c.el.remove(); cardEls.delete(k); }
 }
 
+let openReq = 0;
 async function openJob(key, file) {
   openKey = key;
+  const req = ++openReq;
+  const panel = document.getElementById("panel");
+  panel.style.display = "block";
+  panel.innerHTML = `<nav><a onclick="closeJob()">✕</a></nav><div class="spinner"></div>`;
   const j = jobs.find(x => x.key === key);
   const checkFiles = (j.checks || []).map((_, i) => `check-r${i + 1}.md`);
   const reviewFiles = (j.reviews || []).flatMap((r, i) => r.map(c => `review-r${i + 1}-${c.reviewer}.md`));
@@ -190,13 +198,12 @@ async function openJob(key, file) {
     fetch(`jobs/${key}/${f}`, { cache: "no-store" }).then(r => r.ok ? f : null)))).filter(Boolean);
   file = file || found[0];
   const text = file ? await fetch(`jobs/${key}/${file}`, { cache: "no-store" }).then(r => r.text()) : "No files yet.";
-  const panel = document.getElementById("panel");
-  panel.style.display = "block";
+  if (req !== openReq) return;
   panel.innerHTML = `<nav><a onclick="closeJob()">✕</a>${found.map(f => `<a onclick="openJob('${key}','${f}')">${f}</a>`).join("")}</nav>
     <h2><a href="${JIRA}${key}" target="_blank">${key}</a>${j.pr ? ` · <a href="${j.pr}" target="_blank">PR</a>` : ""}</h2>${jobUsage(key)}${md(text, key, found)}`;
 }
 
-function closeJob() { openKey = null; document.getElementById("panel").style.display = "none"; }
+function closeJob() { openKey = null; openReq++; document.getElementById("panel").style.display = "none"; }
 
 const NUMS = ["input", "output", "reasoning", "cacheRead", "cacheWrite"];
 const TOKEN_LABELS = { input: "Input", output: "Output", reasoning: "Reasoning", cacheRead: "Cache read", cacheWrite: "Cache write" };
