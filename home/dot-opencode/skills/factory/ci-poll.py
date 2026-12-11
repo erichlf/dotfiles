@@ -54,7 +54,30 @@ def fetch(pr, pattern):
         return {**result, "state": "none"}
     state = "failing" if "failing" in states else "running" if "running" in states else "passing"
     pick = checks[states.index("failing")] if "failing" in states else checks[0]
+    if state != "passing":
+        # A pass on the head commit counts, even if a later rerun of the same commit failed
+        url = earlier_pass(pr, data.get("headRefOid"), pattern)
+        if url:
+            return {**result, "state": "passing", "url": url, "reason": "passed earlier on this commit"}
     return {**result, "state": state, "url": pick.get("detailsUrl") or pick.get("targetUrl")}
+
+
+def earlier_pass(pr, sha, pattern):
+    m = re.match(r"https://([^/]+)/([^/]+/[^/]+)/pull/\d+", pr or "")
+    if not m or not sha:
+        return None
+    try:
+        out = subprocess.run(["gh", "api", "--hostname", m[1], "--paginate",
+                              f"repos/{m[2]}/commits/{sha}/statuses"],
+                             capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode != 0:
+        return None
+    for s in json.loads(out.stdout or "[]"):
+        if s.get("state") == "success" and re.search(pattern, s.get("context") or "", re.I):
+            return s.get("target_url")
+    return None
 
 
 def per_repo(value, repo, fallback):
