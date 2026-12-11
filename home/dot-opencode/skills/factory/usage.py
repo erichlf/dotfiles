@@ -12,6 +12,7 @@ estimated.
 """
 import json
 import re
+from collections import Counter
 import sqlite3
 import subprocess
 from datetime import datetime
@@ -81,37 +82,73 @@ def main():
 
     rows = []
 
-    # Recorded sessions: each entry opens a window that runs until the next entry for the same session.
-    windows = {}
-    for key, s in states.items():
-        for e in s.get("sessions") or []:
+    # Recorded sessions: bill each foreman message and each subagent to the job it works on, at that job's
+    # stage when it happened. Foreman messages that name no job go to ticket "other".
+    entries = {k: sorted((ms(e["at"]), e.get("stage") or "unknown") for e in s.get("sessions") or [] if e.get("at"))
+               for k, s in states.items()}
+    recorded = {e["id"] for s in states.values() for e in s.get("sessions") or [] if e.get("id") in sessions}
+    key_re = re.compile(r"\b(?:%s)\b" % "|".join(map(re.escape, states))) if states else None
+
+    def job_of(text):
+        found = Counter(key_re.findall(text)) if key_re else None
+        return found.most_common(1)[0][0] if found else None
+
+    def stage_at(key, t):
+        if key == "other" or not entries.get(key):
+            return t, "other"
+        past = [e for e in entries[key] if e[0] <= t]
+        return past[-1] if past else entries[key][0]
+
+    timeline = {}
+    for key, es in entries.items():
+        for e in states[key].get("sessions") or []:
             if e.get("id") in sessions and e.get("at"):
-                windows.setdefault(e["id"], []).append((ms(e["at"]), key, e.get("stage") or "unknown"))
-    for sid, entries in windows.items():
-        entries.sort()
-        bounds = [(at, entries[i + 1][0] if i + 1 < len(entries) else float("inf"), key, stage)
-                  for i, (at, key, stage) in enumerate(entries)]
-        bounds[0] = (float("-inf"),) + bounds[0][1:]
-        out = [new_row(key, sid, stage, at, False) for at, _, key, stage in
-               ((max(b[0], sessions[sid]["created"]), *b[1:]) for b in bounds)]
-        pick = lambda t: next(i for i, b in enumerate(bounds) if b[0] <= t < b[1])
-        for m in messages(sid):
-            row = out[pick(m["time"]["created"])]
+                timeline.setdefault(e["id"], []).append((ms(e["at"]), key))
+    for tl in timeline.values():
+        tl.sort()
+
+    def window_job(sid, t):
+        """The job of the session's latest stage entry at time t; used when a message names no usable job."""
+        tl = timeline.get(sid) or []
+        past = [e for e in tl if e[0] <= t]
+        return (past[-1] if past else tl[0])[1] if tl else "other"
+
+    def usable(key, sid, t):
+        return key if key in entries and entries[key] else window_job(sid, t)
+
+    out = {}
+
+    def row_for(key, sid, t):
+        at, stage = stage_at(key, t)
+        k = (key, sid, at, stage)
+        if k not in out:
+            out[k] = new_row(key, sid, stage, at, False)
+        return out[k]
+
+    for sid in recorded:
+        for (data,) in db.execute("select data from session_message where session_id = ? and type = 'assistant'", (sid,)):
+            m = json.loads(data)
+            if "cost" not in m:
+                continue
+            row = row_for(usable(job_of(data), sid, m["time"]["created"]), sid, m["time"]["created"])
             t = m.get("tokens") or {}
             cache = t.get("cache") or {}
             row["input"] += t.get("input", 0)
             row["output"] += t.get("output", 0)
             row["reasoning"] += t.get("reasoning", 0)
-            row["cacheRead"] += cache.get("read", 0)
-            row["cacheWrite"] += cache.get("write", 0)
+            row["cacheWrite"] += cache.get("write", 0)  # foreman cache reads are context re-reads, not stage work
             row["cost"] += m.get("cost", 0)
             if (m.get("model") or {}).get("id"):
                 row["models"].add(m["model"]["id"])
         for c in children.get(sid, []):
-            row = out[pick(sessions[c]["created"])]
+            first = db.execute("select data from session_message where session_id = ? and type = 'user' order by seq limit 1",
+                               (c,)).fetchone()
+            key = usable(job_of(first[0]) if first else None, sid, sessions[c]["created"])
+            row = row_for(key, sid, sessions[c]["created"])
             row["subagents"] += 1
             subtree(c, row)
-        rows += [r for r in out if r["cost"] or r["output"]]
+    rows += [r for r in out.values() if r["cost"] or r["output"]]
+    windows = {sid: 1 for sid in recorded}
 
     # Estimated: root sessions no job recorded whose title or a /factory command names a job's key.
     key_re = re.compile(r"\b(?:%s)\b" % "|".join(map(re.escape, states))) if states else None

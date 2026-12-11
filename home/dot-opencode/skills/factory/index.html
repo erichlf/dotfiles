@@ -280,14 +280,14 @@ function quotaBar() {
 
 function stageSlices(rows) {
   const order = [...STAGES, "unknown"];
-  const stages = slices(rows, r => r.stage).sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
+  const stages = slices(rows.filter(r => r.stage !== "other" && r.stage !== "unknown"), r => r.stage).sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
   stages.forEach(s => s.color = STAGE_COLORS[s.label] || "#4a4a52");
   return stages;
 }
 
 function renderCharts(rows) {
-  const stages = stageSlices(rows);
-  let tickets = slices(rows, r => r.ticket).sort((a, b) => b.value - a.value);
+  const stages = stageSlices(rows.filter(r => r.stage !== "other" && r.stage !== "unknown"));
+  let tickets = slices(rows.filter(r => r.ticket !== "other"), r => r.ticket).sort((a, b) => b.value - a.value);
   if (tickets.length > 9) {
     const rest = tickets.slice(8);
     tickets = [...tickets.slice(0, 8), rest.reduce((o, s) => ({ ...o, value: o.value + s.value, cost: o.cost + s.cost, tokens: o.tokens + s.tokens }),
