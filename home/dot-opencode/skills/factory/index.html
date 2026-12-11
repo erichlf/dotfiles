@@ -252,18 +252,19 @@ function tip(s, total) {
 }
 
 function pie(title, items, f = fmt) {
+  const click = s => s.onclick ? ` onclick="${s.onclick}" style="cursor:pointer"` : "";
   const total = items.reduce((a, s) => a + s.value, 0);
   let angle = -Math.PI / 2;
   const R = 80, C = 90;
   const paths = items.filter(s => s.value > 0).map(s => {
     const a = 2 * Math.PI * s.value / total;
-    if (a >= 2 * Math.PI - 1e-9) return `<circle cx="${C}" cy="${C}" r="${R}" fill="${s.color}">${tip(s, total)}</circle>`;
+    if (a >= 2 * Math.PI - 1e-9) return `<circle cx="${C}" cy="${C}" r="${R}" fill="${s.color}"${click(s)}>${tip(s, total)}</circle>`;
     const p = t => `${C + R * Math.cos(t)} ${C + R * Math.sin(t)}`;
     const d = `M${C} ${C}L${p(angle)}A${R} ${R} 0 ${a > Math.PI ? 1 : 0} 1 ${p(angle + a)}Z`;
     angle += a;
-    return `<path d="${d}" fill="${s.color}" stroke="#121214">${tip(s, total)}</path>`;
+    return `<path d="${d}" fill="${s.color}" stroke="#121214"${click(s)}>${tip(s, total)}</path>`;
   }).join("");
-  const legend = items.map(s => `<div title="${attr(detail(s))}"><i style="background:${s.color}"></i>${esc(s.label)}<span>${f(s.value)} · ${total ? Math.round(100 * s.value / total) : 0}%</span></div>`).join("");
+  const legend = items.map(s => `<div title="${attr(detail(s))}"${click(s)}><i style="background:${s.color}"></i>${esc(s.label)}<span>${f(s.value)} · ${total ? Math.round(100 * s.value / total) : 0}%</span></div>`).join("");
   return `<div class="chart"><h4>${title}</h4><div class="body"><svg width="180" height="180">${paths}</svg><div class="legend">${legend}</div></div></div>`;
 }
 
@@ -296,7 +297,10 @@ function stageSlices(rows) {
 function renderCharts(rows) {
   const stages = stageSlices(rows.filter(r => r.stage !== "other" && r.stage !== "unknown"));
   const tickets = slices(rows.filter(r => r.ticket !== "other"), r => r.ticket).sort((a, b) => b.value - a.value).slice(0, 10);
-  tickets.forEach((s, i) => s.color = PALETTE[i]);
+  tickets.forEach((s, i) => {
+    s.color = PALETTE[i];
+    if (jobs.some(j => j.key === s.label)) s.onclick = `openJob('${s.label}')`;
+  });
   const times = durations.filter(d => !d.estimated && inRange({ at: d.start }));
   return `<div class="charts">${pie("By stage", stages)}${pie("By ticket", tickets)}${tokenPie(rows)}${times.length ? timePie("Avg time by stage", times) + timePie("Avg time excl. peer review", times.filter(d => d.stage !== "peer-review")) : ""}</div>`;
 }
