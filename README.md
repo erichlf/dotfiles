@@ -23,6 +23,13 @@ generic: to use this for your own setup, replace the files under `home/` and
 - **`scripts/read_yaml.sh`** — A small YAML list parser (no `yq` required).
 - **`install.sh`** — Entry point: detects the system and picks a manifest.
 
+- **`home/dot-opencode/`** — [OpenCode](https://opencode.ai) agents, commands, and
+  skills, linked to `~/.opencode`. The skills cover everyday coding work: checks,
+  TDD, PR writing and review, Jira triage, and cleaning up code and prose.
+  The `factory` skill is a human-in-the-loop pipeline that takes a Jira ticket
+  through spec, plan, implement, check, review, and peer review, with a
+  dashboard to track jobs. It keeps runtime state in `~/.factory/`.
+
 Optional extras in the repo root include `vimium.json` (browser keybinds),
 `resticprofile.toml` and `sanoid.conf` (backups/snapshots).
 
