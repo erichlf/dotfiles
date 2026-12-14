@@ -29,7 +29,8 @@ It should use the following structure and include a paragraph on each topic.
     to run locally.
  4. Document the testing strategy when applicable.
  5. Document any changes to documentation or READMEs that cover the changes.
- 6. Document any follow up code changes required.
+ 6. State the blast radius: what else could break or behave differently because of this change, such as other callers, features, platforms, data, deployments or users, and how a failure would show up. If the change is isolated, say so in one sentence and why.
+ 7. Document any follow up code changes required.
 
 Any sections that are not relevant should be omitted.
 
@@ -134,4 +135,5 @@ Finally, ensure the folowing requirements are met:
  - [ ] There are no lists of file changes in the document.
  - [ ] There are no references to agent conversation or files in the document.
  - [ ] There are no references to files that are not part of the git history.
+ - [ ] The blast radius is stated, based on the code that uses the changed behavior, not guessed.
  - [ ] There are no empty sections, or paragraphs that say nothing useful e.g. "There are no documentation changes"
