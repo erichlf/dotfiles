@@ -26,7 +26,7 @@ It should use the following `##` section headers, in this order, with a short pa
  1. `## Summary`: the problem the change solves and why. Reference issues, PRs or documents if relevant.
  2. `## Change`: how the change solves the problem, how the reader can manually verify it (e.g. a code example or a command to run locally), and any documentation or README changes that cover it.
  3. `## Tests`: the testing strategy.
- 4. `## Blast Radius`: what else could break or behave differently because of this change, such as other callers, features, platforms, data, deployments or users, and how a failure would show up. If the change is isolated, say so in one sentence and why.
+ 4. `## Blast Radius`: start with the risk in plain words as the first sentence, `Risk: low.`, `Risk: medium.` or `Risk: high.`, followed by a short reason. Then say what else could break or behave differently because of this change, such as other callers, features, platforms, data, deployments or users, and how a failure would show up. If the change is isolated, say so in one sentence and why.
  5. `## Follow-ups`: any follow up code changes required.
 
 Summary, Change and Blast Radius are always present. Omit Tests and Follow-ups when not relevant. Do not add other headings.
@@ -132,5 +132,6 @@ Finally, ensure the folowing requirements are met:
  - [ ] There are no lists of file changes in the document.
  - [ ] There are no references to agent conversation or files in the document.
  - [ ] There are no references to files that are not part of the git history.
+ - [ ] The Blast Radius section opens with `Risk: low.`, `Risk: medium.` or `Risk: high.`.
  - [ ] The blast radius is stated, based on the code that uses the changed behavior, not guessed.
  - [ ] There are no empty sections, or paragraphs that say nothing useful e.g. "There are no documentation changes"
