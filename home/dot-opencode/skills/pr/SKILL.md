@@ -21,20 +21,17 @@ It should aim to be concise and use paragraphs and prose where appropriate rathe
 
 Code examples and diagrams (using mermaid) are preferred over prose to communicate your message.
 
-It should use the following structure and include a paragraph on each topic.
+It should use the following `##` section headers, in this order, with a short paragraph or two under each:
 
- 1. Detail the problem the change is solving. Reference issues, PRs or documents if relevant.
- 2. Explain the solution and how it solves the problem.
- 3. Explain how the reader can manually verify the change. e.g. give a code example or a command
-    to run locally.
- 4. Document the testing strategy when applicable.
- 5. Document any changes to documentation or READMEs that cover the changes.
- 6. State the blast radius: what else could break or behave differently because of this change, such as other callers, features, platforms, data, deployments or users, and how a failure would show up. If the change is isolated, say so in one sentence and why.
- 7. Document any follow up code changes required.
+ 1. `## Summary`: the problem the change solves and why. Reference issues, PRs or documents if relevant.
+ 2. `## Change`: how the change solves the problem, how the reader can manually verify it (e.g. a code example or a command to run locally), and any documentation or README changes that cover it.
+ 3. `## Tests`: the testing strategy.
+ 4. `## Blast Radius`: what else could break or behave differently because of this change, such as other callers, features, platforms, data, deployments or users, and how a failure would show up. If the change is isolated, say so in one sentence and why.
+ 5. `## Follow-ups`: any follow up code changes required.
 
-Any sections that are not relevant should be omitted.
+Summary, Change and Blast Radius are always present. Omit Tests and Follow-ups when not relevant. Do not add other headings.
 
-If the work belongs to a ticket, say so in the first paragraph and link to it. Use `Implements [PROJ-123](https://mmodal.atlassian.net/browse/PROJ-123).` when the PR delivers the whole ticket, and `Part of [PROJ-123](...)` only when it delivers part of it. Name a parent ticket separately, e.g. `Implements [PROJ-123](...), part of [PROJ-100](...).` Link every ticket key the description mentions, including follow-ups such as "a separate follow-up, [PROJ-130](...)". When a follow-up has no ticket yet, say so rather than leaving it vague. Find the ticket key in the branch name, the commit messages, or the task you were given. If there is no ticket, leave this out rather than inventing one.
+If the work belongs to a ticket, say so in the first paragraph of the Summary and link to it. Use `Implements [PROJ-123](https://mmodal.atlassian.net/browse/PROJ-123).` when the PR delivers the whole ticket, and `Part of [PROJ-123](...)` only when it delivers part of it. Name a parent ticket separately, e.g. `Implements [PROJ-123](...), part of [PROJ-100](...).` Link every ticket key the description mentions, including follow-ups such as "a separate follow-up, [PROJ-130](...)". When a follow-up has no ticket yet, say so rather than leaving it vague. Find the ticket key in the branch name, the commit messages, or the task you were given. If there is no ticket, leave this out rather than inventing one.
 
 ## Style guide
 
@@ -118,7 +115,7 @@ Format the pull request using Github flavored markdown, do not use hard line bre
 | Anti-Pattern                            | Problem                                                                                             | Fix                                                                                                           |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Including lists of code changes         | The description is always accompanied by a diff there is no need to include a list of file changes. | Remove the list and include any relevant filenames as part of the implementation overview.                    |
-| Overuse of headings                     | Makes the description overly verbose. It is intended to be short and concise.                       | Remove the headings in favor of sequential paragraphs. Use bold characters if a section is absolutely needed. |
+| Extra headings                          | Makes the description overly verbose. It is intended to be short and concise.                       | Use only the headers listed in Structure. Fold anything else into those sections.                             |
 | Referencing agent conversation or files | The reviewer has no context about these conversations so they are irrelevant.                       | Ensure the context is covered in the pull request and the text is comprehensible on it's own.                 |
 
 ## Verification
@@ -129,9 +126,9 @@ Review the content and ask "can this be shorter?". Then make it shorter. Do this
 
 Finally, ensure the folowing requirements are met:
 
- - [ ] The ticket, if there is one, is linked in the first paragraph.
+ - [ ] The ticket, if there is one, is linked in the first paragraph of the Summary.
  - [ ] Code braces are used to wrap code e.g. `req.fetch()` or `MyClass`.
- - [ ] There are no heading elements in the document.
+ - [ ] The only headings are `## Summary`, `## Change`, `## Tests`, `## Blast Radius` and `## Follow-ups`, in that order, with Summary, Change and Blast Radius present.
  - [ ] There are no lists of file changes in the document.
  - [ ] There are no references to agent conversation or files in the document.
  - [ ] There are no references to files that are not part of the git history.
