@@ -26,6 +26,7 @@ All work happens on the job branch `KEY-slug`, never on `<base>`. Every push nam
 |---|---|
 | `/factory KEY [REPO] [--model stage=model ...]` | Intake Jira ticket KEY in REPO (asked for if omitted), then leave the job `queued` for `/factory next`, which starts spec |
 | `/factory resume KEY` | Continue a `needs-human` job from where it stopped |
+| `/factory unblock [KEY]` | Re-check the blockers of a job stopped by the blocker gate and release it (see Blocker gate). Without KEY, do this for every such job |
 | `/factory respec KEY` | Reopen the spec, then rerun everything after it |
 | `/factory next [KEY]` | Take the `queued` job KEY, or the oldest `queued` job if no KEY is given, if under the concurrency limit (see Blocker gate). Reject a KEY whose job is not `queued` |
 | `/factory rework KEY ["notes"]` | Peer review has comments: address them and update the PR |
@@ -153,6 +154,10 @@ Resolve every intake question (repo, base, gates, stale queued job) and finish i
 
 **Blocker gate.** Read `fields.issuelinks` from the full issue view. A link is blocking if its type name and direction match an entry in `config.json` `blockingLinks`: `inward` means the other issue is the `inwardIssue` ("is blocked by"), `outward` means it is the `outwardIssue` ("requires"). A blocker counts only if its status category is not Done and its key is not in `blockerOverrides`. Parent and subtask relations never count. List resolved blockers in `intake.md`. If any blocker counts, stop with needs-human and set `reason` to "blocked by KEY-1, KEY-2". The user can override in session: append the overridden keys to `blockerOverrides` and record the override in `intake.md`. A blocker added later still stops the job.
 
+**Blocked sweep.** A job must never sit `queued` with a counting blocker. Whenever `/factory next` runs, and whenever intake leaves a job `queued`, run the gate on every `queued` job. Mark each one that has a counting blocker `needs-human` with `reason` "blocked by KEY-1, KEY-2" and a `needs-human.md` that lists each open blocker's key, summary and status, and points to `/factory unblock KEY`. Add the blockers to that job's `intake.md`.
+
+**Unblock** (`/factory unblock [KEY]`). Only jobs whose `reason` starts with "blocked by" qualify. Re-read the ticket's links and run the blocker gate. If no blocker counts, delete `needs-human.md`, clear `reason`, and set the job back to where it stopped: `queued` if it stopped at intake (it then waits for `/factory next`), otherwise `active` as `resume` does. If a blocker still counts, leave the job as is, update `reason` and `needs-human.md` to the blockers that remain, and list them. In a session with KEY, offer to override the remaining blockers (add them to `blockerOverrides` and record it in `intake.md`) and release the job. Without KEY, never override. Report only the jobs released and the jobs still blocked.
+
 The blocker gate also runs on `resume` and when `/factory next` picks a queued job. In `next`, if the job is blocked, ask the user to choose:
 - **Override**: add the keys to `blockerOverrides` and start the job.
 - **Skip**: leave it `queued` and try the next queued job (with a KEY, end `next` instead).
@@ -209,7 +214,7 @@ If the first round of a pass is not clean, go back to implement (check runs agai
 Write `needs-human.md` with:
 - **Why**: the trigger, in one sentence.
 - **Evidence**: links to the latest `check-rN.md` or the `review-*.md` files with open change requests, with the key lines quoted. For a blocker stop, each open blocker's key, summary, status, and assignee.
-- **To unblock**: what the human should do, then `/factory resume KEY`. For a blocker stop: wait for or close the blockers, or override.
+- **To unblock**: what the human should do, then `/factory resume KEY`. For a blocker stop: wait for or close the blockers, or override, then `/factory unblock KEY` instead of `resume`.
 
 Set `status: needs-human` and use the one-line `reason` from **Why**.
 
