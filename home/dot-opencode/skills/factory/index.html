@@ -79,7 +79,7 @@
 const STAGES = ["intake", "spec", "plan", "implement", "check", "review", "peer-review", "done"];
 const LABELS = { review: "internal review" };
 const FILES = ["needs-human.md", "intake.md", "spec-notes.md", "spec.md", "plan.md", "pr.md"];
-const JIRA = "https://mmodal.atlassian.net/browse/";
+let JIRA = "#";
 let jobs = [], usage = [], durations = [], quota = null, openKey = null;
 
 const CI_ICON = { passing: "✅", failing: "❌", running: "🟡", none: "⚪", unknown: "❔", skipped: "➖" };
@@ -112,6 +112,8 @@ async function load() {
   loading = true;
   try {
     const prevCi = Object.fromEntries(jobs.map(j => [j.key, j.ci]));
+    const site = await fetch("jira.json", { cache: "no-store" }).then(r => r.json()).then(c => c.site).catch(() => null);
+    JIRA = site ? `https://${site}/browse/` : "#";
     const keys = await fetch("jobs.json", { cache: "no-store" }).then(r => r.json()).catch(() => []);
     const next = (await Promise.all(keys.map(k =>
       fetch(`jobs/${k}/state.json`, { cache: "no-store" }).then(r => r.json()).catch(() => null)))).filter(Boolean);

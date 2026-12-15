@@ -31,7 +31,7 @@ It should use the following `##` section headers, in this order, with a short pa
 
 Summary, Change and Blast Radius are always present. Omit Tests and Follow-ups when not relevant. Do not add other headings.
 
-If the work belongs to a ticket, say so in the first paragraph of the Summary and link to it. Use `Implements [PROJ-123](https://mmodal.atlassian.net/browse/PROJ-123).` when the PR delivers the whole ticket, and `Part of [PROJ-123](...)` only when it delivers part of it. Name a parent ticket separately, e.g. `Implements [PROJ-123](...), part of [PROJ-100](...).` Link every ticket key the description mentions, including follow-ups such as "a separate follow-up, [PROJ-130](...)". When a follow-up has no ticket yet, say so rather than leaving it vague. Find the ticket key in the branch name, the commit messages, or the task you were given. If there is no ticket, leave this out rather than inventing one.
+If the work belongs to a ticket, say so in the first paragraph of the Summary and link to it. Take the Jira site from `site` in `~/.jira/config.json` (see the `jira` skill). Use `Implements [PROJ-123](https://<site>/browse/PROJ-123).` when the PR delivers the whole ticket, and `Part of [PROJ-123](...)` only when it delivers part of it. Name a parent ticket separately, e.g. `Implements [PROJ-123](...), part of [PROJ-100](...).` Link every ticket key the description mentions, including follow-ups such as "a separate follow-up, [PROJ-130](...)". When a follow-up has no ticket yet, say so rather than leaving it vague. Find the ticket key in the branch name, the commit messages, or the task you were given. If there is no ticket, leave this out rather than inventing one.
 
 ## Style guide
 

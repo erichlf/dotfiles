@@ -1,6 +1,6 @@
 ---
 name: jira
-description: Read and update Jira tickets on mmodal.atlassian.net through the Atlassian MCP server. Use when a task needs to fetch an issue, comment, create or link issues, or change status.
+description: Read and update Jira tickets through the Atlassian MCP server. Use when a task needs to fetch an issue, comment, create or link issues, or change status.
 ---
 
 # Skill: jira
@@ -14,7 +14,15 @@ opencode mcp auth atlassian   # browser login
 opencode mcp list             # should show "atlassian ✓"
 ```
 
-The first call in a session needs the `cloudId`: call `getAccessibleAtlassianResources` and pick the site `mmodal.atlassian.net`.
+Read `~/.jira/config.json`. It holds the Jira site and is not part of the dotfiles repo:
+
+```json
+{"site": "<name>.atlassian.net"}
+```
+
+If the file is missing or lacks `site`, ask the user for it, then create `~/.jira/` and write the file. Ticket links are `https://<site>/browse/<KEY>`.
+
+The first call in a session needs the `cloudId`: call `getAccessibleAtlassianResources` and pick the site that matches `site`.
 
 ## Operations
 
