@@ -46,7 +46,7 @@ Do not repeat a point already raised unless a later commit left it unresolved. I
 
 **2. Read conventions.** Read `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, or `README.md` from the base branch, e.g. `gh api --hostname <host> repos/<owner>/<repo>/contents/AGENTS.md?ref=<baseRefName> -H "Accept: application/vnd.github.raw"`. Apply the repository's own architecture, build rules, and style. Legacy code gets leeway.
 
-**3. Jira context.** Look for a ticket key (such as `AMI-1234`, `AMCC-1234`, `RECO-1234`, `MERLIN-1234`, `CDS-1234`, `FD-1234`) in the title, branch name, body, or commit messages. If there is one, load the `jira` skill and read the ticket for the problem statement and requirements. With no ticket, use the PR description as the source of requirements.
+**3. Jira context.** Look for a ticket key (such as `ABC-123`) in the title, branch name, body, or commit messages. If there is one, load the `jira` skill and read the ticket for the problem statement and requirements. With no ticket, use the PR description as the source of requirements.
 
 **4. Inspect the change.** Read `gh pr diff <number> -R <host>/<owner>/<repo>`. For files that need surrounding context, fetch them at the PR head with `gh api --hostname <host> repos/<owner>/<repo>/contents/<path>?ref=<headRefOid> -H "Accept: application/vnd.github.raw"`. For a follow-up review, use `gh api --hostname <host> repos/<owner>/<repo>/compare/<previousSha>...<headRefOid>` to see only the new changes. Check companion PRs named in the description if they matter.
 
