@@ -61,6 +61,32 @@ The installer will:
 3. Create symlinks from `home/` and `config/` into your home directory.
 4. Set zsh as your default shell.
 
+```mermaid
+flowchart TD
+    A["./install.sh"] --> B{"uname -r contains"}
+    B -->|android| P[phone]
+    B -->|generic| G{"DEV_WORKSPACE set?"}
+    B -->|cachyos| N[nas]
+    B -->|microsoft| W[wsl]
+    B -->|anything else| E{"DEV_WORKSPACE set?"}
+    G -->|yes| D[devcontainer]
+    G -->|no| U[ubuntu]
+    E -->|yes| D
+    E -->|no| X["exit: Unknown system"]
+    CI["CI workflow"] -.->|calls directly| BI
+    P & D & U & N & W --> BI["base_install &lt;system&gt;"]
+    BI --> R["read_yaml.sh parses<br/>scripts/configs/&lt;system&gt;.yml"]
+    R --> L{"Next key<br/>in file order"}
+    L -->|"apt, pac, pkg, yay,<br/>pacstall, pip, npm, brew"| PM["Install packages with<br/>that package manager"]
+    L -->|functions| F["Run each named function<br/>from utils.sh / functions.sh<br/>(e.g. update_git_submodules,<br/>sym_links, set_default_shell)"]
+    L -->|unknown key| WN["Warn and skip"]
+    PM --> L
+    F -->|returns 0| L
+    F -->|non-zero| AB["Abort"]
+    WN --> L
+    L -->|no keys left| Done["Finished setting up system"]
+```
+
 > If you already cloned without `--recurse-submodules`, that's fine — the
 > `update_git_submodules` step in each manifest fetches them.
 
@@ -73,7 +99,6 @@ The installer will:
 | Kernel contains | Manifest | Notes |
 | --- | --- | --- |
 | `android` | `phone` | Termux |
-| `azure` or `aws` | `ubuntu` (or `devcontainer` if `DEV_WORKSPACE` is set) | GitHub Actions |
 | `generic` | `ubuntu` (or `devcontainer`) | Some containers |
 | `cachyos` | `nas` | Arch-based |
 | `microsoft` | `wsl` | WSL |
