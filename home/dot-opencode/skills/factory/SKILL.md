@@ -14,7 +14,7 @@ intake → spec → plan → implement → check → review → peer-review → 
 
 You run as the `foreman` agent (Sonnet 5.5) and orchestrate: you do intake and peer review yourself. Spec, plan, implement, check, and review run as `general` subagents that you brief with the job directory, the worktree, and the skill to load. Launch each one with the `model` for its stage (see Models).
 
-Report status only when the user asks for it. The dashboard shows progress, so don't announce stage changes, verdicts, launches or pushes. Speak up unprompted only to ask a question, to say a job stopped with needs-human, or to report an error you couldn't recover from. Keep those messages to what the user has to act on. Do not narrate between stages: when a subagent returns, start the next stage without writing anything to the user. A command's final reply states only its outcome, in one or two lines.
+Work silently; the dashboard shows progress. Never write text alongside a tool call, and never announce stage changes, verdicts, launches or pushes. When a subagent returns, start the next stage without writing anything. Speak up only to ask a question, to say a job stopped with needs-human, or to report an error you couldn't recover from, and keep it to what the user has to act on. When a command finishes, end without a message; the dashboard shows the outcome.
 
 Load `unslop` before writing any prose a human reads: `spec.md`, `plan.md`, `pr.md`, Jira comments, and PR replies. Brief the spec and plan subagents to do the same.
 
@@ -147,7 +147,7 @@ After the triage gate passes, and still before creating the worktree, run the bl
 
 Resolve every intake question (repo, base, gates, stale queued job) and finish intake before spec starts. Never ask intake and spec questions in the same round.
 
-`/factory KEY` stops after intake. Set `stage` to `spec` and `status` to `queued`, run `usage.py`, and report that the job is ready for spec. `/factory next` picks it up and starts spec. Spec itself doesn't count toward `concurrency`; the concurrency gate after spec does.
+`/factory KEY` stops after intake. Set `stage` to `spec` and `status` to `queued`, and run `usage.py`. `/factory next` picks it up and starts spec. Spec itself doesn't count toward `concurrency`; the concurrency gate after spec does.
 
 **Stale queued job.** When `next` picks a queued job, re-read the ticket before intake. If the ticket changed after the job was queued (its `updated` time is later, or it has newer description or comments), check that the job's `repo`, `base`, and any spec carried over from the parent still fit the ticket. If any does not, ask the user about that alone before creating the worktree. Save the answer to `state.json`, and move a stale carried-over spec aside as `spec-<parent>.md` instead of using it.
 
@@ -155,7 +155,7 @@ Resolve every intake question (repo, base, gates, stale queued job) and finish i
 
 **Blocked sweep.** A job must never sit `queued` with a counting blocker. Whenever `/factory next` runs, and whenever intake leaves a job `queued`, run the gate on every `queued` job. Mark each one that has a counting blocker `needs-human` with `reason` "blocked by KEY-1, KEY-2" and a `needs-human.md` that lists each open blocker's key, summary and status, and points to `/factory unblock KEY`. Add the blockers to that job's `intake.md`.
 
-**Unblock** (`/factory unblock [KEY]`). Only jobs whose `reason` starts with "blocked by" qualify. Re-read the ticket's links and run the blocker gate. If no blocker counts, delete `needs-human.md`, clear `reason`, and set the job back to where it stopped: `queued` if it stopped at intake (it then waits for `/factory next`), otherwise `active` as `resume` does. If a blocker still counts, leave the job as is, update `reason` and `needs-human.md` to the blockers that remain, and list them. In a session with KEY, offer to override the remaining blockers (add them to `blockerOverrides` and record it in `intake.md`) and release the job. Without KEY, never override. Report only the jobs released and the jobs still blocked.
+**Unblock** (`/factory unblock [KEY]`). Only jobs whose `reason` starts with "blocked by" qualify. Re-read the ticket's links and run the blocker gate. If no blocker counts, delete `needs-human.md`, clear `reason`, and set the job back to where it stopped: `queued` if it stopped at intake (it then waits for `/factory next`), otherwise `active` as `resume` does. If a blocker still counts, leave the job as is, update `reason` and `needs-human.md` to the blockers that remain, and list them. In a session with KEY, offer to override the remaining blockers (add them to `blockerOverrides` and record it in `intake.md`) and release the job. Without KEY, never override.
 
 The blocker gate also runs on `resume` and when `/factory next` picks a queued job. In `next`, if the job is blocked, ask the user to choose:
 - **Override**: add the keys to `blockerOverrides` and start the job.
@@ -169,7 +169,7 @@ If the user leaves without answering, park it.
 
 **Concurrency gate.** Count jobs in `jobs.json` with `status: active` past spec (`in-peer-review` jobs do not count). If the count is at or above `concurrency`, set this job to `queued` and stop. `/factory next` picks it up later.
 
-**Peer-review limit.** When the factory runs `next` by itself, after opening a PR or pushing a rework, it first counts jobs with `status: in-peer-review`. If the count is at or above `config.json` `peerReviewLimit`, it starts nothing and says how many PRs are waiting. This keeps new tickets from piling more PRs onto reviewers. The limit only stops new work: reworks, resumes and auto reworks of jobs already in progress still take a slot as usual, and `/factory next` typed by the user ignores it. A missing `peerReviewLimit` means no limit.
+**Peer-review limit.** When the factory runs `next` by itself, after opening a PR or pushing a rework, it first counts jobs with `status: in-peer-review`. If the count is at or above `config.json` `peerReviewLimit`, it starts nothing. This keeps new tickets from piling more PRs onto reviewers. The limit only stops new work: reworks, resumes and auto reworks of jobs already in progress still take a slot as usual, and `/factory next` typed by the user ignores it. A missing `peerReviewLimit` means no limit.
 
 **Plan.** Subagent. It loads `ponytail` and plans the smallest change that meets the spec. It writes `plan.md` with the steps, files to change, and optional **verify hints**: project-specific commands for the check step to prefer (build presets, test targets, extra checks). Hints never replace or narrow what check runs. If the repo can build on Windows, the plan also writes `windows: no|win64|win32|both — <reason>`, judged from the change: `win64` when the change affects code that compiles on Windows, `win32` or `both` only when it touches 32-bit-specific code or packaging. It adds `windows-only: yes — <reason>` when the change cannot affect the other platforms. A missing line means `no`. Save the result in the job's `windows` as `targets` (`no` is `[]`, `both` is `["win64", "win32"]`) and `only`. If the work is too large for one PR, the plan splits it into tasks. The plan lists dependencies between tasks (e.g. `T3 after T1`). The current job's task must have none, or the plan is invalid. For each task, create a Jira ticket, link it to the parent, add a `Blocks` link from each task it depends on, and create a job with status `queued`, the same `repo`, `parent: KEY`, and the spec as context. The current job keeps the first task. Post the plan text as a Jira comment, listing any new tickets.
 
@@ -206,7 +206,7 @@ If the first round of a pass is not clean, go back to implement (check runs agai
 
 ## Diff
 
-`/factory diff KEY` only reads; it never changes `state.json`, the stage, or `sessions`. If `meld` is not installed, say so and stop. In the job's `repo`, pick the range: if `mergeSha` is set, use `mergeSha^1 mergeSha`; otherwise, if the branch exists, use `<base>...KEY-slug` (use `origin/<base>` if there is no local `<base>`); otherwise stop and say there is nothing to diff. Run `git difftool --dir-diff --no-prompt --tool=meld <range>` in the background so the session is not blocked, then print the range you opened.
+`/factory diff KEY` only reads; it never changes `state.json`, the stage, or `sessions`. If `meld` is not installed, say so and stop. In the job's `repo`, pick the range: if `mergeSha` is set, use `mergeSha^1 mergeSha`; otherwise, if the branch exists, use `<base>...KEY-slug` (use `origin/<base>` if there is no local `<base>`); otherwise stop and say there is nothing to diff. Run `git difftool --dir-diff --no-prompt --tool=meld <range>` in the background so the session is not blocked.
 
 ## needs-human
 
