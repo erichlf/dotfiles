@@ -148,8 +148,8 @@ function card(j) {
   const merged = j.mergedAt && j.pr
     ? `<a class="merged" href="${j.pr}" target="_blank" title="${esc(`${(j.mergeSha || "").slice(0, 7)} · ${j.mergedAt.slice(0, 10)}`)}" onclick="event.stopPropagation()">✔ merged</a>`
     : "";
-  const auto = j.status !== "needs-human" && (j.reason || "").startsWith("auto rework")
-    ? `<span class="auto" title="${esc(j.reason)}">auto rework</span>` : "";
+  const auto = j.status !== "needs-human" && j.reason
+    ? `<span class="auto" title="${esc(j.reason)}">${j.reason.startsWith("auto rework") ? "auto rework" : "waiting"}</span>` : "";
   return `<div class="card ${j.status}" onclick="openJob('${j.key}')">
     <div class="key"><a href="${JIRA}${j.key}" target="_blank" onclick="event.stopPropagation()">${j.key}</a>${merged}</div><div>${esc(j.title || "")}</div>
     <div class="meta">${(j.repo || "").split("/").pop()}${j.parent ? " · ↑" + j.parent : ""}</div>
