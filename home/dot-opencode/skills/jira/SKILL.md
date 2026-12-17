@@ -1,6 +1,6 @@
 ---
 name: jira
-description: Read and update Jira tickets through the Atlassian MCP server. Use when a task needs to fetch an issue, comment, create or link issues, or change status.
+description: Read and update Jira tickets through the Atlassian MCP server. Use when a task needs to fetch an issue, comment, create or link issues, change status or walk a status path, check blockers, or read a triage verdict.
 ---
 
 # Skill: jira
@@ -35,5 +35,25 @@ The first call in a session needs the `cloudId`: call `getAccessibleAtlassianRes
 | Change status | `getTransitionsForJiraIssue`, then `transitionJiraIssue` with the id whose name matches. Pass any required transition-screen fields, such as a reviewer, in `fields`. |
 
 Write comments as the user would. Do not label or sign them as coming from the factory, an agent, or AI (no "Factory:" prefixes, "posted by" footers, or bot emoji).
+
+## Moving along a status path
+
+To move a ticket to a target status through a path of statuses (e.g. `In Development` → `Code review` → `Resolved`), start from the ticket's current status on that path. Never move a ticket backwards: if it is already at the target, or its status category is Done, do nothing. For each hop, pick the one transition whose target status is the next status on the path. If none or more than one matches, or the ticket's status is not on the path, stop and tell the user. Stop after 5 hops.
+
+Fill required fields on a hop:
+- Reviewer: the reviewers' Jira account IDs. Ask the user if a match is unclear.
+- Resolution: `Done`.
+- Security Related: `No`, unless the change is security related; then ask.
+- QA instructions, whenever a hop lands in `In QA`: a short note for QA, drafted from the acceptance criteria and the diff. If the change needs no manual testing (for example it only touches build settings and CI passed), say what changed and that CI already passed instead of listing steps. Get the user's approval of the exact text before the hop. Put it in the QA instructions field (match the name case-insensitively, e.g. "QA Instructions" or "QA Directions"): on the transition if its screen has the field, otherwise edit the issue right after the hop. Never post QA instructions as a comment.
+
+If any other field is required, or it is unclear what to fill, stop and tell the user.
+
+## Blockers
+
+Read `fields.issuelinks` from the full issue view. A caller gives the blocking link types as `{"name", "direction"}`; the default is `Blockers` and `Blocks` inward and `Requirement` outward. `inward` means the other issue is the `inwardIssue` ("is blocked by"), `outward` means it is the `outwardIssue` ("requires"). A blocker is open if its status category is not Done. Parent and subtask relations never count. Report each open blocker's key, summary, status, and assignee.
+
+## Triage
+
+A ticket needs triage if its issue type is `Bug`, or any of its `future` or `active` sprints has "triage" in its name (case-insensitive). Find the Sprint field by its name "Sprint" in the full issue view; the ID varies by site. A triage comment starts with `**Triage: <verdict>**`, and the latest one counts. A `ready` verdict wins over a triage sprint. Report any human comments posted after that verdict along with it.
 
 If the MCP server is unavailable, stop and tell the user to run `opencode mcp auth atlassian`. Do not fall back to scraping or other tools.

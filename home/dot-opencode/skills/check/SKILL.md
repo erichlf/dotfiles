@@ -35,7 +35,11 @@ Use this mode when running as a subagent or unattended (for example, in the fact
 - If the applicable tests cannot be determined, run the full suite and say so in the report.
 - If a check cannot run because of the environment, including a missing tool, or no commands can be found, report it as `BLOCKED` instead of asking.
 - If lint fails or is `BLOCKED`, stop. Do not start the build or tests. Report them as `SKIPPED` with the reason "lint failed" or "lint blocked". Do not substitute a different lint tool for one that cannot run, other than a newer version of the same tool.
+- Only when lint passes do the build and then the tests run, in that order.
 - Always report build, lint, and tests on separate lines. Give a reason for every `SKIPPED`.
+- Start the report with a one-line summary such as `FAIL: lint, 3 findings in src/foo.cpp`. Then give one result line each for build, lint, and tests (`PASS`, `FAIL`, `BLOCKED`, or `SKIPPED` with a reason), lint findings as file:line, rule ID, and message, and a final verdict of `PASS`, `FAIL`, or `BLOCKED`.
+- Variants such as an ASan build, a Windows build, or extra tests the caller asked for count as build or tests, and the worst result wins. A part is finished only when all its variants are in. A missing part or a skip without a reason is `FAIL`.
+- If the caller names Windows targets, load `windows-build` and run each target after lint passes, at the same time as the Linux build and tests. A Linux failure does not stop it. Pass the applicable tests as the filter (`all` if they cannot be determined; none if no tests apply). Fold each result into build or tests, and quote the error lines from its log. If the caller says the change is Windows-only, mark the Linux build and tests `SKIPPED` with the caller's reason; lint still runs.
 
 ## Guardrails
 
