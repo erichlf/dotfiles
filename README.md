@@ -47,7 +47,7 @@ it uses `sudo`; on Termux it uses `pkg` and `chsh` instead.
 
 ```bash
 # Fork this repo, then clone your fork
-git clone --recurse-submodules https://github.com/YOU/dotfiles.git ~/.dotfiles
+git clone https://github.com/YOU/dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
 
 # Run the installer (detects your system from the kernel)
@@ -86,9 +86,6 @@ flowchart TD
     WN --> L
     L -->|no keys left| Done["Finished setting up system"]
 ```
-
-> If you already cloned without `--recurse-submodules`, that's fine — the
-> `update_git_submodules` step in each manifest fetches them.
 
 ---
 
