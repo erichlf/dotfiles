@@ -40,5 +40,10 @@ close_pane = ["prefix+x", "ctrl+shift+x"]
 # copy mode
 copy_mode = "prefix+["
 
+[[keys.command]]
+key = "prefix+o"
+type = "shell"
+command = "herdr pane send-keys \"$HERDR_ACTIVE_PANE_ID\" ctrl+x l"
+
 [ui.toast]
 delivery = "herdr"
