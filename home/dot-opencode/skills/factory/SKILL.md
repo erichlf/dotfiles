@@ -32,10 +32,10 @@ All work happens on the job branch `KEY-slug`, never on `<base>`. Every push nam
 | `/factory rework KEY ["notes"]` | Peer review has comments: address them and update the PR |
 | `/factory done KEY` | Peer review is complete: merge the PR, move the ticket on, and finish the job |
 | `/factory dashboard` | Start the dashboard and print its URL |
-| `/factory clean KEY` | Remove the worktrees and branches of a finished job, including the Windows ones (see Done step 5), and hide it from the dashboard. Its data stays |
+| `/factory clean [KEY]` | Remove the worktrees and branches of a finished job, including the Windows ones (see Done step 5), and hide it from the dashboard. Its data stays. Without KEY, do this for every job with `status: done` that is not already hidden; never ask for a KEY |
 | `/factory diff KEY` | Open the job's changes in meld (see Diff) |
 
-Every command starts the dashboard first if it is not already running. Every command that takes a KEY then runs **PR sync** for that job only (see below); commands without a KEY sync nothing.
+Every command starts the dashboard first if it is not already running. Every command that takes a KEY (`clean` without one excepted) then runs **PR sync** for that job only (see below); commands without a KEY sync nothing.
 
 ## Files
 
