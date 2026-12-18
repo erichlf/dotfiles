@@ -82,16 +82,17 @@ def main():
     if not os.path.isdir(os.path.join(wslpath("-u", clone), ".git")):
         done("BLOCKED", f"Windows clone {clone} not found")
 
-    # One Windows build at a time; the timeout starts once the lock is held.
-    lock = open(os.path.join(HOME, "lock"), "w")
-    fcntl.flock(lock, fcntl.LOCK_EX)
-
+    # clean only removes worktrees and branches, so it does not wait for a running build.
     if a.cmd == "clean":
         remove_worktrees(clone, a.id)
         if a.branch:
             git(clone, "branch", "-D", f"win-build/{a.branch}", check=False)
             git(clone, "branch", "-D", f"factory/{a.branch}", check=False)
         done("PASS")
+
+    # One Windows build at a time; the timeout starts once the lock is held.
+    lock = open(os.path.join(HOME, "lock"), "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
 
     name = f"{a.id}-r{a.round}" if a.round else a.id
     # Outside the clone and with no dot-prefixed directory: hhc.exe (the CHM docs step) drops "\.worktrees" from paths.
