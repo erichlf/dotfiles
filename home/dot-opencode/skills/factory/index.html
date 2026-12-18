@@ -60,10 +60,13 @@
   .quota .track { height: 14px; background: #232328; border-radius: 7px; overflow: hidden; }
   .quota .fill { height: 100%; border-radius: 7px; }
   .quota .meta { margin-top: 4px; }
+  #archive { padding: 0 20px 20px; display: none; max-width: 1400px; margin: 0 auto; }
+  #archive input { background: #1c1c20; color: #ddd; border: 1px solid #2c2c32; border-radius: 4px; padding: 4px 8px; width: 320px; margin-bottom: 12px; }
+  #archive .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; align-items: start; }
 </style>
 </head>
 <body>
-<header>Factory<a id="tab-board" class="on" onclick="showView('board')">Board</a><a id="tab-usage" onclick="showView('usage')">Usage</a></header>
+<header>Factory<a id="tab-board" class="on" onclick="showView('board')">Board</a><a id="tab-usage" onclick="showView('usage')">Usage</a><a id="tab-archive" onclick="showView('archive')">Archive</a></header>
 <div class="board" id="board"></div>
 <div id="usage">
   <div class="controls">
@@ -73,6 +76,10 @@
   </div>
   <div id="quota"></div>
   <div id="usage-charts"></div>
+</div>
+<div id="archive">
+  <input id="q" placeholder="Search key, title or repo" oninput="renderArchive()">
+  <div class="results" id="archive-results"></div>
 </div>
 <div id="panel"></div>
 <script>
@@ -106,6 +113,8 @@ function md(src, key, files = []) {
   return out.join("");
 }
 
+const hiddenJobs = new Map();
+let archive = [];
 let loading = false;
 async function load() {
   if (loading) return;
@@ -115,17 +124,21 @@ async function load() {
     const site = await fetch("jira.json", { cache: "no-store" }).then(r => r.json()).then(c => c.site).catch(() => null);
     JIRA = site ? `https://${site}/browse/` : "#";
     const keys = await fetch("jobs.json", { cache: "no-store" }).then(r => r.json()).catch(() => []);
-    const next = (await Promise.all(keys.map(k =>
+    const all = (await Promise.all(keys.map(k => hiddenJobs.get(k) ||
       fetch(`jobs/${k}/state.json`, { cache: "no-store" }).then(r => r.json()).catch(() => null)))).filter(Boolean);
+    all.filter(j => j.hidden).forEach(j => hiddenJobs.set(j.key, j));
+    const next = all.filter(j => !j.hidden);
     await Promise.all(next.filter(j => j.pr && (j.stage === "peer-review" || j.status === "done")).map(async j => {
       j.ci = await fetch(`jobs/${j.key}/ci.json`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => prevCi[j.key] ?? null);
     }));
     jobs = next;
+    archive = [...hiddenJobs.values()].filter(j => keys.includes(j.key)).reverse();
     usage = await fetch("usage.json", { cache: "no-store" }).then(r => r.ok ? r.json() : usage).catch(() => usage);
     quota = await fetch("quota.json", { cache: "no-store" }).then(r => r.ok ? r.json() : quota).catch(() => quota);
     durations = await fetch("durations.json", { cache: "no-store" }).then(r => r.ok ? r.json() : durations).catch(() => durations);
     render();
     renderUsage();
+    renderArchive();
   } finally {
     loading = false;
   }
@@ -191,7 +204,7 @@ async function openJob(key, file) {
   const panel = document.getElementById("panel");
   panel.style.display = "block";
   panel.innerHTML = `<nav><a onclick="closeJob()">✕</a></nav><div class="spinner"></div>`;
-  const j = jobs.find(x => x.key === key);
+  const j = [...jobs, ...archive].find(x => x.key === key);
   const checkFiles = (j.checks || []).map((_, i) => `check-r${i + 1}.md`);
   const reviewFiles = (j.reviews || []).flatMap((r, i) => r.map(c => `review-r${i + 1}-${c.reviewer}.md`));
   const peerFiles = Array.from({ length: j.peerRound || 0 }, (_, i) => `peer-review-r${i + 1}.md`);
@@ -308,7 +321,7 @@ function renderCharts(rows) {
   const tickets = slices(rows.filter(r => r.ticket !== "other"), r => r.ticket).sort((a, b) => b.value - a.value).slice(0, 10);
   tickets.forEach((s, i) => {
     s.color = PALETTE[i];
-    if (jobs.some(j => j.key === s.label)) s.onclick = `openJob('${s.label}')`;
+    if ([...jobs, ...archive].some(j => j.key === s.label)) s.onclick = `openJob('${s.label}')`;
   });
   const times = durations.filter(d => !d.estimated && inRange({ at: d.start }));
   return `<div class="charts">${pie("By stage", stages)}${pie("Top 10 tickets", tickets)}${tokenPie(rows)}${times.length ? timePie("Avg time by stage", times) + timePie("Avg time excl. peer review", times.filter(d => d.stage !== "peer-review")) : ""}</div>`;
@@ -336,9 +349,21 @@ function renderUsage() {
   document.getElementById("usage-charts").innerHTML = rows.length ? renderCharts(rows) : "No usage in this range.";
 }
 
+function renderArchive() {
+  if (document.getElementById("archive").style.display !== "block") return;
+  const q = document.getElementById("q").value.toLowerCase().trim();
+  const hits = archive.filter(j => !q || [j.key, j.title, j.repo, j.branch].some(v => (v || "").toLowerCase().includes(q)));
+  const results = document.getElementById("archive-results");
+  const html = hits.map(card).join("") || "No archived tickets.";
+  if (results.dataset.html !== html) { results.dataset.html = html; results.innerHTML = html; }
+}
+
 function showView(name) {
   document.getElementById("board").style.display = name === "board" ? "" : "none";
   document.getElementById("usage").style.display = name === "usage" ? "block" : "none";
+  document.getElementById("archive").style.display = name === "archive" ? "block" : "none";
+  document.getElementById("tab-archive").classList.toggle("on", name === "archive");
+  renderArchive();
   document.getElementById("tab-board").classList.toggle("on", name === "board");
   document.getElementById("tab-usage").classList.toggle("on", name === "usage");
 }

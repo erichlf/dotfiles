@@ -32,7 +32,7 @@ All work happens on the job branch `KEY-slug`, never on `<base>`. Every push nam
 | `/factory rework KEY ["notes"]` | Peer review has comments: address them and update the PR |
 | `/factory done KEY` | Peer review is complete: merge the PR, move the ticket on, and finish the job |
 | `/factory dashboard` | Start the dashboard and print its URL |
-| `/factory clean KEY` | Remove the worktrees and branches of a finished job, including the Windows ones (see Done step 5) |
+| `/factory clean KEY` | Remove the worktrees and branches of a finished job, including the Windows ones (see Done step 5), and hide it from the dashboard. Its data stays |
 | `/factory diff KEY` | Open the job's changes in meld (see Diff) |
 
 Every command starts the dashboard first if it is not already running. Every command that takes a KEY then runs **PR sync** for that job only (see below); commands without a KEY sync nothing.
@@ -106,6 +106,8 @@ Create `config.json` with these defaults if it is missing:
 `mergeMethod` and `ciContextPattern` are keyed by repo path with a `default` fallback; a plain string applies to every repo. `mergeMethod` is `squash`, `merge`, or `rebase`. A `ciContextPattern` of `null` for a repo means it has no Jenkins and the Jenkins gate is skipped. `status.done` maps Jira issue type to the target status after code review. A key `PROJECT/Type` (e.g. `ABC/Task`) beats the plain type for tickets in that project. Some workflows end in a status such as `In QA` rather than a Done one.
 
 A repo can build on Windows if it has an entry in the `windows-build` skill's config (`~/.windows-build/config.json`).
+
+`clean` sets `"hidden": true` in `state.json`, and the dashboard moves hidden jobs off the board into its Archive tab, where they can be searched by key, title, or repo and opened like any other card. Nothing else is deleted: the job stays in `jobs.json`, and its files and usage rows are kept. Delete the `hidden` field to show the job again.
 
 Each review chip also records its `model`. `status` is one of `active`, `queued`, `needs-human`, `in-peer-review`, or `done`. Write `state.json` every time the stage, status, or a verdict changes. The dashboard only shows what has been written. Each stage starts by setting `stage` to its own name and writing `state.json`, before doing any work.
 
