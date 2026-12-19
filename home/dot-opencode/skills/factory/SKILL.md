@@ -119,9 +119,11 @@ At the end of every stage, and after `clean`, run `python3 <this skill's directo
 
 ## Models
 
+The foreman uses the session's model. Select it with `/models` before starting the factory, or accept the session default.
+
 A stage's model is the job's `models[stage]` if present, otherwise `config.json` `models[stage]`. `review` applies to all three reviewers.
 
-`--model stage=model` overrides one stage for this ticket. The flag can be repeated, and `stage` is one of `spec`, `plan`, `implement`, `check`, or `review`. Reject `foreman=` (that model is fixed by the agent). A model without a `/` gets the `github-copilot/` prefix. Save overrides in the job's `models`. They persist through `resume` and `respec`, and sub-tickets created by the plan inherit them.
+`--model stage=model` overrides one stage for this ticket. The flag can be repeated, and `stage` is one of `spec`, `plan`, `implement`, `check`, or `review`. Reject `foreman=` (the session model is chosen before this skill runs). A model without a `/` gets the `github-copilot/` prefix. Save overrides in the job's `models`. They persist through `resume` and `respec`, and sub-tickets created by the plan inherit them.
 
 At intake, check every effective model ID with the OpenCode models lookup. If any is unknown, stop before creating the worktree and name the bad ID.
 

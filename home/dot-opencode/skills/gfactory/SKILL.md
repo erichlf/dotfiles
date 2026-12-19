@@ -73,11 +73,11 @@ Create `config.json` with these defaults if it is missing:
   "ciContextPattern": {"default": "ci|build|test"},
   "ciTimeoutMinutes": 120,
   "models": {
-    "spec": "github-copilot/claude-opus-5.5",
-    "plan": "github-copilot/claude-sonnet-5.5",
-    "implement": "github-copilot/claude-sonnet-5.5",
-    "check": "github-copilot/claude-haiku-5.5",
-    "review": "github-copilot/claude-opus-5.5"
+    "spec": ["github-copilot/claude-opus-5.5", "opencode/muse-ember-1.1-free"],
+    "plan": ["github-copilot/claude-sonnet-5.5", "opencode/deepseek-v4.1-flash-free"],
+    "implement": ["github-copilot/claude-sonnet-5.5", "opencode/deepseek-v4.1-flash-free"],
+    "check": ["github-copilot/claude-haiku-5.5", "opencode/hy4-flash-free"],
+    "review": ["github-copilot/claude-opus-5.5", "opencode/muse-ember-1.1-free"]
   }
 }
 ```
@@ -94,7 +94,8 @@ Create `config.json` with these defaults if it is missing:
   "reason": null, "checkRetries": 0,
   "checks": [{"build": "pass", "lint": "fail", "tests": "pass", "verdict": "fail", "notes": {"lint": "3 findings"}}],
   "reviews": [[{"reviewer": "correctness", "verdict": "fail"}, {"reviewer": "security", "verdict": null}]],
-  "models": {"implement": "github-copilot/claude-opus-5.5"}, "windows": {"targets": ["win64"], "only": false},
+  "models": {"implement": "github-copilot/claude-sonnet-5.5"}, "resolvedModels": {"check": "opencode/hy4-flash-free"},
+  "windows": {"targets": ["win64"], "only": false},
   "pr": null, "pushedAt": null, "mergedAt": null, "mergeSha": null,
   "specSession": null, "peerRound": 0, "reviewStart": 0, "autoReworks": 0, "blockerOverrides": [],
   "sessions": [{"id": "ses_...", "stage": "check", "at": "2026-12-03T09:40:00Z"}], "updated": "2026-12-03T10:00:00Z"
@@ -104,6 +105,8 @@ Create `config.json` with these defaults if it is missing:
 `key` is what humans read; `id` is `repo-123`; `SLUG` is `id` plus the short issue slug, stored in `slug`. Branch, worktree directory, job directory and `jobs.json` all use `SLUG`. The dashboard and both scripts read `slug` for paths and `key` for issue links and usage rows. If another repo already owns that `SLUG`, stop with needs-human and ask for a different short slug. `owner`, `name` and `number` are the issue coordinates, and its URL is `https://<host>/<owner>/<name>/issues/<number>`.
 
 `mergeMethod` and `ciContextPattern` are keyed by repo path with a `default` fallback; a plain string applies to every repo. `mergeMethod` is `squash`, `merge`, or `rebase`. A `ciContextPattern` of `null` for a repo means it has no Actions checks to wait for, and the Actions gate is skipped. `reviewers[repo]` is a list of `{"login", "name"}` for people and plain slugs for teams.
+
+`models[stage]` is an ordered list of candidates. The first one available in this session wins, so a paid model such as `github-copilot/claude-sonnet-5.5` is used when it is listed and the free equivalent otherwise. A plain string is a single candidate with no fallback. Job `models` holds explicit `--model` overrides; `resolvedModels` records the choice made for each stage.
 
 A repo can build on Windows if it has an entry in the `windows-build` skill's config (`~/.windows-build/config.json`).
 
@@ -119,11 +122,13 @@ At the end of every stage, and after `clean`, run `python3 <this skill's directo
 
 ## Models
 
-A stage's model is the job's `models[stage]` if present, otherwise `config.json` `models[stage]`. `review` applies to all three reviewers.
+The foreman uses the session's model. Select it with `/models` before starting the factory, or accept the session default.
 
-`--model stage=model` overrides one stage for this ticket. The flag can be repeated, and `stage` is one of `spec`, `plan`, `implement`, `check`, or `review`. Reject `foreman=` (that model is fixed by the agent). A model without a `/` gets the `github-copilot/` prefix. Save overrides in the job's `models`. They persist through `resume` and `respec`, and sub-issues created by the plan inherit them.
+A stage's model is the job's `models[stage]` override if set, otherwise `resolvedModels[stage]` chosen from `config.json`. `review` applies to all three reviewers.
 
-At intake, check every effective model ID with the OpenCode models lookup. If any is unknown, stop before creating the worktree and name the bad ID.
+`--model stage=model` overrides one stage for this ticket. The flag can be repeated, and `stage` is one of `spec`, `plan`, `implement`, `check`, or `review`. Reject `foreman=` (the session model is chosen before this skill runs). A model without a `/` gets the `opencode/` prefix. Save overrides in the job's `models`. They are exact: no fallback is applied. They persist through `resume` and `respec`, and sub-issues created by the plan inherit them.
+
+At intake, resolve all five stages before creating the worktree. For each stage, pick the first candidate in `config.json` `models[stage]` that the OpenCode models lookup lists for this session, and save it to the job's `resolvedModels`. An explicit override must also be listed; if it is not, stop and name the bad ID. If no candidate for a stage is listed, stop and name that stage and its candidates. Saved resolutions stay with the job through `resume` and `respec`.
 
 ## Repo and issue
 
@@ -167,7 +172,7 @@ If the user leaves without answering, park it.
 
 **Peer-review limit.** When the factory runs `next` by itself, after opening a PR or pushing a rework, it first counts jobs with `status: in-peer-review`. If the count is at or above `config.json` `peerReviewLimit`, it starts nothing. This keeps new issues from piling more PRs onto reviewers. The limit only stops new work: reworks, resumes and auto reworks of jobs already in progress still take a slot as usual, and `/gfactory next` typed by the user ignores it. A missing `peerReviewLimit` means no limit.
 
-**Plan.** Subagent. It loads `ponytail` and plans the smallest change that meets the spec. It writes `plan.md` with the steps, files to change, and optional **verify hints**: project-specific commands for the check step to prefer (build presets, test targets, extra checks). Hints never replace or narrow what check runs. If the repo can build on Windows, the plan also writes `windows: no|win64|win32|both — <reason>`, judged from the change: `win64` when the change affects code that compiles on Windows, `win32` or `both` only when it touches 32-bit-specific code or packaging. It adds `windows-only: yes — <reason>` when the change cannot affect the other platforms. A missing line means `no`. Save the result in the job's `windows` as `targets` (`no` is `[]`, `both` is `["win64", "win32"]`) and `only`. If the work is too large for one PR, the plan splits it into issues. For each task, create an issue with `gh issue create -R <host>/<owner>/<name>`, add it as a sub-issue with `gh api --hostname <host> repos/<owner>/<name>/issues/<number>/sub_issues --method POST -F sub_issue_id=<childId>` (read `<childId>` from `gh api ... issues/<childNumber> --jq .id`), and add `blocked_by` dependencies for each task it depends on with `gh api --hostname <host> repos/<owner>/<name>/issues/<task>/dependencies/blocked_by --method POST -F issue_id=<dependencyId>`. Create a job for each task with `status: queued`, the same `repo`, `parent: KEY`, and the spec as context. Set its `key` to `<owner>/<name>#<childNumber>`, `id` to `<name>-<childNumber>`, `slug` to `id` plus a short title slug, and derive `owner`, `name`, `number`, `branch`, `worktree` and `base` as intake does. Add each `slug` to `jobs.json`. The current job keeps the first task. Post the plan text as an issue comment, listing any new issues.
+**Plan.** Subagent. It loads `ponytail` and plans the smallest change that meets the spec. It writes `plan.md` with the steps, files to change, and optional **verify hints**: project-specific commands for the check step to prefer (build presets, test targets, extra checks). Hints never replace or narrow what check runs. If the repo can build on Windows, the plan also writes `windows: no|win64|win32|both — <reason>`, judged from the change: `win64` when the change affects code that compiles on Windows, `win32` or `both` only when it touches 32-bit-specific code or packaging. It adds `windows-only: yes — <reason>` when the change cannot affect the other platforms. A missing line means `no`. Save the result in the job's `windows` as `targets` (`no` is `[]`, `both` is `["win64", "win32"]`) and `only`. If the work is too large for one PR, the plan splits it into issues. For each task, create an issue with `gh issue create -R <host>/<owner>/<name>`, add it as a sub-issue with `gh api --hostname <host> repos/<owner>/<name>/issues/<number>/sub_issues --method POST -F sub_issue_id=<childId>` (read `<childId>` from `gh api ... issues/<childNumber> --jq .id`), and add `blocked_by` dependencies for each task it depends on with `gh api --hostname <host> repos/<owner>/<name>/issues/<task>/dependencies/blocked_by --method POST -F issue_id=<dependencyId>`. Create a job for each task with `status: queued`, the same `repo`, `parent: KEY`, and the spec as context. Set its `key` to `<owner>/<name>#<childNumber>`, `id` to `<name>-<childNumber>`, `slug` to `id` plus a short title slug, and derive `owner`, `name`, `number`, `branch`, `worktree` and `base` as intake does. Copy the parent's `models` overrides and resolve `resolvedModels` as intake does. Add each `slug` to `jobs.json`. The current job keeps the first task. Post the plan text as an issue comment, listing any new issues.
 
 **Implement.** Subagent working in the worktree. It follows `plan.md`, with `spec.md` as the source of truth for the goal, scope, and acceptance criteria. If the plan and the spec disagree, the spec wins; the subagent notes the conflict in its final message. It also follows the latest `check-rN.md`, or every change request in the latest round's `review-r*.md` files and `review-notes-rN.md` if this is a retry, or the fix items in the latest `peer-review-rN.md` during rework. It loads `tdd` and `ponytail`, and works test-first: for each behavior, look for an existing test that covers it. If one exists, use it (extend it if the behavior changed) instead of writing a duplicate. Otherwise write one failing test. Run only that test to see it fail, then write the smallest change that makes it pass. Before committing, it loads `deslop` and cleans the diff. It commits on the job branch. This is the only build step. Brief it explicitly: "Run only the tests you are writing, and only to see them fail and pass. Do not run the full suite, lint, format, or the plan's verify hints. The check step does that." If a test cannot run in the worktree (for example, the code only builds on Windows), it writes the test, skips the red step, and says so in its final message. On a check retry, add: "Fix only the findings in `check-rN.md`. Do not fix lint issues outside the diff."
 
