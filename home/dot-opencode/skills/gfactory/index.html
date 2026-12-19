@@ -1,0 +1,385 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>GitHub Factory</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23e5a50a'/%3E%3Ccircle cx='4' cy='8' r='1.6' fill='%23121214'/%3E%3Ccircle cx='8' cy='8' r='1.6' fill='%23121214'/%3E%3Ccircle cx='12' cy='8' r='1.6' fill='%23121214'/%3E%3C/svg%3E">
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0; background: #121214; color: #ddd; }
+  header { padding: 14px 20px; font-weight: 600; }
+  .board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; padding: 0 20px 20px; }
+  .col h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #777; margin: 0 0 8px; text-align: center; }
+  .card { background: #1c1c20; border: 1px solid #2c2c32; border-radius: 6px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
+  .prline { display: flex; align-items: center; }
+  .ci { margin-left: auto; margin-top: 6px; font-size: 13px; text-decoration: none; }
+  .card.needs-human { border: 2px solid #e5484d; background: #2a1517; }
+  .card.queued { opacity: .6; }
+  .card.in-peer-review { border-color: #3b6fd4; }
+  .tag { display: inline-block; font-size: 11px; color: #6ea8fe; border: 1px solid #3b6fd4; border-radius: 4px; padding: 0 4px; margin-top: 6px; }
+  .key { font-weight: 600; display: flex; align-items: center; }
+  .merged { margin-left: auto; font-size: 11px; font-weight: 400; color: #fff; background: #8957e5; border-radius: 4px; padding: 0 5px; text-decoration: none; }
+  .auto { display: inline-block; font-size: 11px; color: #e5a50a; border: 1px solid #e5a50a; border-radius: 4px; padding: 0 4px; margin-top: 6px; }
+  .meta { color: #777; font-size: 12px; }
+  .reason { color: #ff6b6f; font-size: 12px; margin-top: 4px; }
+  .round { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .chip { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: #3a3a40; color: #bbb; }
+  .chip.pass { background: #30a46c; color: #fff; } .chip.fail { background: #e5484d; color: #fff; }
+  .chip.blocked { background: #d18f00; color: #fff; }
+  .chip.running { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { background: #6a6a72; } }
+  .chip.dot { width: 10px; height: 10px; padding: 0; border-radius: 3px; cursor: pointer; }
+  .sections { display: flex; gap: 16px; }
+  .section { margin-top: 6px; font-size: 10px; text-transform: uppercase; color: #888; }
+  .section .round { margin-top: 3px; }
+  #panel { position: fixed; top: 0; right: 0; width: 50%; height: 100%; background: #18181b; border-left: 1px solid #2c2c32;
+           overflow: auto; padding: 20px; box-sizing: border-box; display: none; }
+  #panel a { cursor: pointer; }
+  #panel nav a { margin-right: 10px; color: #6ea8fe; }
+  a { color: #6ea8fe; }
+  #panel pre { background: #232328; padding: 8px; overflow: auto; }
+  .spinner { width: 28px; height: 28px; margin: 60px auto; border: 3px solid #2c2c32; border-top-color: #6ea8fe;
+             border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  header a { font-weight: 400; margin-left: 16px; cursor: pointer; color: #777; }
+  header a.on { color: #ddd; }
+  #usage { padding: 0 20px 20px; display: none; max-width: 1400px; margin: 0 auto; }
+  #usage .controls { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  #usage .controls button { background: #1c1c20; color: #bbb; border: 1px solid #2c2c32; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+  #usage .controls button.on { border-color: #3b6fd4; color: #fff; }
+  #usage input { background: #1c1c20; color: #ddd; border: 1px solid #2c2c32; border-radius: 4px; }
+  .charts { display: flex; flex-wrap: wrap; gap: 32px; margin-bottom: 20px; }
+  .chart h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #777; font-weight: 400; }
+  .chart { display: flex; flex-direction: column; }
+  .chart .body { display: flex; gap: 16px; align-items: center; }
+  .legend { font-size: 12px; line-height: 1.7; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .legend span { color: #777; margin-left: 6px; }
+  .quota { margin: 0 auto 20px; max-width: 600px; }
+  #usage .charts { justify-content: center; }
+  .quota .track { height: 14px; background: #232328; border-radius: 7px; overflow: hidden; }
+  .quota .fill { height: 100%; border-radius: 7px; }
+  .quota .meta { margin-top: 4px; }
+  #archive { padding: 0 20px 20px; display: none; max-width: 1400px; margin: 0 auto; }
+  #archive input { background: #1c1c20; color: #ddd; border: 1px solid #2c2c32; border-radius: 4px; padding: 4px 8px; width: 320px; margin-bottom: 12px; }
+  #archive .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; align-items: start; }
+</style>
+</head>
+<body>
+<header>GitHub Factory<a id="tab-board" class="on" onclick="showView('board')">Board</a><a id="tab-usage" onclick="showView('usage')">Usage</a><a id="tab-archive" onclick="showView('archive')">Archive</a></header>
+<div class="board" id="board"></div>
+<div id="usage">
+  <div class="controls">
+    <button data-range="7">7 days</button><button data-range="30">30 days</button><button data-range="month">This month</button><button data-range="all" class="on">All time</button>
+    <input type="date" id="from"> – <input type="date" id="to">
+    <span style="margin-left: 16px"></span><button data-metric="cost" class="on">Cost</button><button data-metric="tokens">Tokens</button>
+  </div>
+  <div id="quota"></div>
+  <div id="usage-charts"></div>
+</div>
+<div id="archive">
+  <input id="q" placeholder="Search key, title or repo" oninput="renderArchive()">
+  <div class="results" id="archive-results"></div>
+</div>
+<div id="panel"></div>
+<script>
+const STAGES = ["intake", "spec", "plan", "implement", "check", "review", "peer-review", "done"];
+const LABELS = { review: "internal review" };
+const FILES = ["needs-human.md", "intake.md", "spec-notes.md", "spec.md", "plan.md", "pr.md"];
+let HOST = "";
+const jobPath = j => j.slug || j.key;
+const issueUrl = j => {
+  const m = /^(.+?)\/([^/]+)#(\d+)$/.exec(j.key || "");
+  return m && HOST ? `https://${HOST}/${m[1]}/${m[2]}/issues/${m[3]}` : "#";
+};
+let jobs = [], usage = [], durations = [], quota = null, openKey = null;
+
+const CI_ICON = { passing: "✅", failing: "❌", running: "🟡", none: "⚪", unknown: "❔", skipped: "➖" };
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+function md(src, key, files = []) {
+  const open = (f, label) => `<a onclick="openJob('${key}','${f}')">${label}</a>`;
+  const links = text => text.replace(/\[([^\]]+)\]\(([^)\s]+)\)|((?:[\w~.\/-]*\/)?([\w-]+\.md))\b/g, (m, label, url, path, name) => {
+    if (label) {
+      const f = url.split("/").pop();
+      return !/^https?:/.test(url) && files.includes(f) ? open(f, label) : `<a href="${url.replace(/"/g, "&quot;")}" target="_blank">${label}</a>`;
+    }
+    return files.includes(name) && (path === name || path.includes(`/${key}/`)) ? open(name, m) : m;
+  });
+  const out = [];
+  for (const block of esc(src).split(/```/).entries()) {
+    const [i, text] = block;
+    if (i % 2) { out.push(`<pre>${text.replace(/^\w*\n/, "")}</pre>`); continue; }
+    out.push(links(text)
+      .replace(/^### (.*)$/gm, "<h4>$1</h4>").replace(/^## (.*)$/gm, "<h3>$1</h3>").replace(/^# (.*)$/gm, "<h2>$1</h2>")
+      .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/^[-*] (.*)$/gm, "<li>$1</li>").replace(/\n\n/g, "<p>"));
+  }
+  return out.join("");
+}
+
+const hiddenJobs = new Map();
+let archive = [];
+let loading = false;
+async function load() {
+  if (loading) return;
+  loading = true;
+  try {
+    const prevCi = Object.fromEntries(jobs.map(j => [jobPath(j), j.ci]));
+    const host = await fetch("github.json", { cache: "no-store" }).then(r => r.json()).then(c => c.host).catch(() => null);
+    HOST = host || "";
+    const keys = await fetch("jobs.json", { cache: "no-store" }).then(r => r.json()).catch(() => []);
+    const all = (await Promise.all(keys.map(k => hiddenJobs.get(k) ||
+      fetch(`jobs/${k}/state.json`, { cache: "no-store" }).then(r => r.json()).catch(() => null)))).filter(Boolean);
+    all.filter(j => j.hidden).forEach(j => hiddenJobs.set(jobPath(j), j));
+    const next = all.filter(j => !j.hidden);
+    await Promise.all(next.filter(j => j.pr && (j.stage === "peer-review" || j.status === "done")).map(async j => {
+      j.ci = await fetch(`jobs/${jobPath(j)}/ci.json`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => prevCi[jobPath(j)] ?? null);
+    }));
+    jobs = next;
+    archive = [...hiddenJobs.values()].filter(j => keys.includes(jobPath(j))).reverse();
+    usage = await fetch("usage.json", { cache: "no-store" }).then(r => r.ok ? r.json() : usage).catch(() => usage);
+    quota = await fetch("quota.json", { cache: "no-store" }).then(r => r.ok ? r.json() : quota).catch(() => quota);
+    durations = await fetch("durations.json", { cache: "no-store" }).then(r => r.ok ? r.json() : durations).catch(() => durations);
+    render();
+    renderUsage();
+    renderArchive();
+  } finally {
+    loading = false;
+  }
+}
+
+function card(j) {
+  const section = (name, rows) => rows.length ? `<div class="section">${name}${rows.join("")}</div>` : "";
+  const checks = section("check", (j.checks || []).map((c, i) =>
+    `<div class="round">${["build", "lint", "tests"].map(p => {
+      const title = esc(`${p}: ${c[p] || (c.verdict ? "skipped" : "running")}${c.notes && c.notes[p] ? " · " + c.notes[p] : ""}`).replace(/"/g, "&quot;");
+      return `<span class="chip dot ${c[p] || (c.verdict ? "" : "running")}" title="${title}" onclick="event.stopPropagation(); openJob('${jobPath(j)}','check-r${i + 1}.md')"></span>`;
+    }).join("")}</div>`));
+  const rounds = section("review", (j.reviews || []).map((r, i) =>
+    `<div class="round">${r.map(c => `<span class="chip dot ${c.verdict || "running"}" title="${c.reviewer}: ${c.verdict || "pending"}${c.model ? " · " + c.model.split("/").pop() : ""}" onclick="event.stopPropagation(); openJob('${jobPath(j)}','review-r${i + 1}-${c.reviewer}.md')"></span>`).join("")}</div>`));
+  const ci = j.ci && CI_ICON[j.ci.state];
+  const ciTitle = j.ci ? esc(`Actions: ${j.ci.state}${j.ci.reason ? " · " + j.ci.reason : ""}`).replace(/"/g, "&quot;") : "";
+  const badge = !ci ? "" : j.ci.url
+    ? `<a class="ci" href="${j.ci.url}" target="_blank" title="${ciTitle}" onclick="event.stopPropagation()">${ci}</a>`
+    : `<span class="ci" title="${ciTitle}">${ci}</span>`;
+  const merged = j.mergedAt && j.pr
+    ? `<a class="merged" href="${j.pr}" target="_blank" title="${esc(`${(j.mergeSha || "").slice(0, 7)} · ${j.mergedAt.slice(0, 10)}`)}" onclick="event.stopPropagation()">✔ merged</a>`
+    : "";
+  const auto = j.status !== "needs-human" && j.reason
+    ? `<span class="auto" title="${esc(j.reason)}">${j.reason.startsWith("auto rework") ? "auto rework" : "waiting"}</span>` : "";
+  return `<div class="card ${j.status}" onclick="openJob('${jobPath(j)}')">
+    <div class="key"><a href="${issueUrl(j)}" target="_blank" onclick="event.stopPropagation()">${j.key}</a>${merged}</div><div>${esc(j.title || "")}</div>
+    <div class="meta">${(j.repo || "").split("/").pop()}${j.parent ? " · ↑" + j.parent : ""}</div>
+    <div class="sections">${checks}${rounds}</div><div class="prline">${j.pr ? `<a class="tag" href="${j.pr}" target="_blank" onclick="event.stopPropagation()">PR r${(j.peerRound || 0) + 1}</a>`
+      : j.peerRound ? `<span class="tag">PR r${j.peerRound + 1}</span>` : ""}${auto}${badge}</div>${j.status === "needs-human" ? `<div class="reason">${esc(j.reason || "needs human")}</div>` : ""}
+  </div>`;
+}
+
+const cardEls = new Map();
+function render() {
+  const board = document.getElementById("board");
+  if (!board.children.length) board.innerHTML = STAGES.map(s => `<div class="col"><h3>${LABELS[s] || s}</h3></div>`).join("");
+  const seen = new Set();
+  STAGES.forEach((s, i) => {
+    const col = board.children[i];
+    let prev = col.firstElementChild;
+    for (const j of jobs.filter(j => (j.status === "done" ? "done" : j.stage) === s)) {
+      const html = card(j);
+      let c = cardEls.get(j.key);
+      if (!c || c.html !== html) {
+        const el = document.createElement("template");
+        el.innerHTML = html.trim();
+        if (c) c.el.remove();
+        c = { html, el: el.content.firstElementChild };
+        cardEls.set(j.key, c);
+      }
+      if (prev.nextElementSibling !== c.el) prev.after(c.el);
+      prev = c.el;
+      seen.add(j.key);
+    }
+  });
+  for (const [k, c] of cardEls) if (!seen.has(k)) { c.el.remove(); cardEls.delete(k); }
+}
+
+let openReq = 0;
+async function openJob(key, file) {
+  openKey = key;
+  const req = ++openReq;
+  const panel = document.getElementById("panel");
+  panel.style.display = "block";
+  panel.innerHTML = `<nav><a onclick="closeJob()">✕</a></nav><div class="spinner"></div>`;
+  const j = [...jobs, ...archive].find(x => jobPath(x) === key);
+  const checkFiles = (j.checks || []).map((_, i) => `check-r${i + 1}.md`);
+  const reviewFiles = (j.reviews || []).flatMap((r, i) => r.map(c => `review-r${i + 1}-${c.reviewer}.md`));
+  const peerFiles = Array.from({ length: j.peerRound || 0 }, (_, i) => `peer-review-r${i + 1}.md`);
+  const files = [...FILES, ...checkFiles, ...reviewFiles, ...peerFiles];
+  const found = (await Promise.all(files.map(f =>
+    fetch(`jobs/${key}/${f}`, { cache: "no-store" }).then(r => r.ok ? f : null)))).filter(Boolean);
+  file = file || found[0];
+  const text = file ? await fetch(`jobs/${key}/${file}`, { cache: "no-store" }).then(r => r.text()) : "No files yet.";
+  if (req !== openReq) return;
+  panel.innerHTML = `<nav><a onclick="closeJob()">✕</a>${found.map(f => `<a onclick="openJob('${key}','${f}')">${f}</a>`).join("")}</nav>
+    <h2><a href="${issueUrl(j)}" target="_blank">${j.key}</a>${j.pr ? ` · <a href="${j.pr}" target="_blank">PR</a>` : ""}</h2>${jobUsage(j.key)}${md(text, key, found)}`;
+}
+
+function closeJob() { openKey = null; openReq++; document.getElementById("panel").style.display = "none"; }
+
+const NUMS = ["input", "output", "reasoning", "cacheRead", "cacheWrite"];
+const TOKEN_LABELS = { input: "Input", output: "Output", reasoning: "Reasoning", cacheRead: "Cache read", cacheWrite: "Cache write" };
+const tok = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : Math.round(n / 1e3) + "k";
+
+function jobUsage(key) {
+  const rows = usage.filter(r => r.ticket === key), times = durations.filter(d => d.ticket === key);
+  if (!rows.length && !times.length) return "";
+  return `<div class="charts">${rows.length ? pie("By stage", stageSlices(rows)) + tokenPie(rows) : ""}${times.length ? timePie("Time by stage", times) : ""}</div>`;
+}
+
+const dur = s => s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.round(s / 60)}m`;
+
+function timePie(title, times) {
+  const items = STAGES.map(st => {
+    const per = new Map(), est = new Set();
+    for (const d of times) if (d.stage === st) { per.set(d.ticket, (per.get(d.ticket) || 0) + d.seconds); if (d.estimated) est.add(d.ticket); }
+    const jobs = per.size, value = jobs ? [...per.values()].reduce((a, v) => a + v, 0) / jobs : 0;
+    return { label: st, value, jobs, est: est.size, color: STAGE_COLORS[st] };
+  }).filter(s => s.jobs);
+  items.forEach(s => s.note = `${dur(s.value)} avg over ${s.jobs} job${s.jobs > 1 ? "s" : ""}${s.est ? ` (${s.est} estimated)` : ""}`);
+  return pie(title, items, dur);
+}
+
+function tokenPie(rows) {
+  const items = NUMS.map((n, i) => ({ label: TOKEN_LABELS[n], value: rows.reduce((a, r) => a + r[n], 0), color: PALETTE[i] }));
+  items.forEach(s => s.tokens = s.value);
+  return pie("Tokens by type", items, tok);
+}
+
+let range = "all", metric = "cost";
+const STAGE_COLORS = { intake: "#6e7681", spec: "#8957e5", plan: "#3b6fd4", implement: "#30a46c", check: "#d18f00",
+  review: "#e5484d", "peer-review": "#2bb3c0", done: "#999", unknown: "#4a4a52", other: "#8a6d3b" };
+const PALETTE = ["#3b6fd4", "#30a46c", "#e5a50a", "#e5484d", "#8957e5", "#2bb3c0", "#d16fb2", "#8ca33a", "#f76b15", "#4a4a52"];
+const measure = r => metric === "cost" ? r.cost : NUMS.reduce((s, n) => s + r[n], 0);
+const fmt = v => metric === "cost" ? "$" + v.toFixed(2) : tok(v);
+const attr = s => esc(s).replace(/"/g, "&quot;");
+
+function slices(rows, by) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = by(r), s = m.get(k) || { label: k, value: 0, tokens: 0, cost: 0 };
+    s.value += measure(r); s.cost += r.cost; s.tokens += NUMS.reduce((a, n) => a + r[n], 0);
+    m.set(k, s);
+  }
+  return [...m.values()];
+}
+
+const detail = s => s.note || `${s.cost === undefined ? "" : `$${s.cost.toFixed(2)} · `}${tok(s.tokens)} tokens`;
+
+function tip(s, total) {
+  return `<title>${attr(`${s.label}: ${detail(s)}${total ? ` · ${(100 * s.value / total).toFixed(1)}%` : ""}`)}</title>`;
+}
+
+function pie(title, items, f = fmt) {
+  const click = s => s.onclick ? ` onclick="${s.onclick}" style="cursor:pointer"` : "";
+  const total = items.reduce((a, s) => a + s.value, 0);
+  let angle = -Math.PI / 2;
+  const R = 80, C = 90;
+  const paths = items.filter(s => s.value > 0).map(s => {
+    const a = 2 * Math.PI * s.value / total;
+    if (a >= 2 * Math.PI - 1e-9) return `<circle cx="${C}" cy="${C}" r="${R}" fill="${s.color}"${click(s)}>${tip(s, total)}</circle>`;
+    const p = t => `${C + R * Math.cos(t)} ${C + R * Math.sin(t)}`;
+    const d = `M${C} ${C}L${p(angle)}A${R} ${R} 0 ${a > Math.PI ? 1 : 0} 1 ${p(angle + a)}Z`;
+    angle += a;
+    return `<path d="${d}" fill="${s.color}" stroke="#121214"${click(s)}>${tip(s, total)}</path>`;
+  }).join("");
+  const legend = items.map(s => `<div title="${attr(detail(s))}"${click(s)}><i style="background:${s.color}"></i>${esc(s.label)}<span>${f(s.value)} · ${total ? Math.round(100 * s.value / total) : 0}%</span></div>`).join("");
+  return `<div class="chart"><h4>${title}</h4><div class="body"><svg width="180" height="180">${paths}</svg><div class="legend">${legend}</div></div></div>`;
+}
+
+function quotaBar() {
+  if (!quota || quota.unlimited || !quota.entitlement) return "";
+  const pct = 100 * quota.used / quota.entitlement;
+  const byStage = {};
+  usage.forEach(r => { byStage[r.stage] = (byStage[r.stage] || 0) + r.cost; });
+  const total = Object.values(byStage).reduce((x, y) => x + y, 0) || 1;
+  const order = [...STAGES, "unknown", "other"], parts = Object.keys(byStage).filter(k => byStage[k] > 0)
+    .sort((x, y) => order.indexOf(x) - order.indexOf(y));
+  const whole = Math.max(quota.entitlement, quota.used), share = k => (quota.used / whole) * 100 * byStage[k] / total;
+  const unused = 100 - 100 * quota.used / whole;
+  const segs = parts.map(k => `<div title="${k}: ${share(k).toFixed(1)}% of credits" style="width:${share(k)}%;background:${STAGE_COLORS[k] || "#4a4a52"}"></div>`).join("")
+    + `<div title="unused: ${unused.toFixed(1)}%" style="width:${unused}%"></div>`;
+  const reset = quota.resetDate ? ` · resets ${new Date(quota.resetDate + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "";
+  const checked = quota.checkedAt ? ` · checked ${new Date(quota.checkedAt).toLocaleString()}` : "";
+  return `<div class="quota"><h4 style="margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#777;font-weight:400">Copilot premium credits this month</h4>
+    <div class="track"><div style="display:flex;width:100%;height:100%">${segs}</div></div>
+    <div class="meta">${quota.used.toLocaleString()} of ${quota.entitlement.toLocaleString()} used (${pct.toFixed(1)}%)${quota.overage ? ` · ${quota.overage.toLocaleString()} over` : ""}${reset}${checked}</div></div>`;
+}
+
+function stageSlices(rows) {
+  const order = [...STAGES, "unknown"];
+  const stages = slices(rows.filter(r => r.stage !== "other" && r.stage !== "unknown"), r => r.stage).sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
+  stages.forEach(s => s.color = STAGE_COLORS[s.label] || "#4a4a52");
+  return stages;
+}
+
+function renderCharts(rows) {
+  const stages = stageSlices(rows.filter(r => r.stage !== "other" && r.stage !== "unknown"));
+  const tickets = slices(rows.filter(r => r.ticket !== "other"), r => r.ticket).sort((a, b) => b.value - a.value).slice(0, 10);
+  tickets.forEach((s, i) => {
+    s.color = PALETTE[i];
+    const job = [...jobs, ...archive].find(j => j.key === s.label);
+    if (job) s.onclick = `openJob('${jobPath(job)}')`;
+  });
+  const times = durations.filter(d => !d.estimated && inRange({ at: d.start }));
+  return `<div class="charts">${pie("By stage", stages)}${pie("Top 10 tickets", tickets)}${tokenPie(rows)}${times.length ? timePie("Avg time by stage", times) + timePie("Avg time excl. peer review", times.filter(d => d.stage !== "peer-review")) : ""}</div>`;
+}
+function inRange(r) {
+  const from = document.getElementById("from").value, to = document.getElementById("to").value;
+  const day = new Date(r.at).toLocaleDateString("sv");
+  return (!from || day >= from) && (!to || day <= to);
+}
+
+function setRange(name) {
+  range = name;
+  const now = new Date(), from = document.getElementById("from"), to = document.getElementById("to");
+  const ago = d => new Date(now - (d - 1) * 864e5).toLocaleDateString("sv");
+  from.value = name === "all" ? "" : name === "month" ? new Date(now.getFullYear(), now.getMonth(), 1).toLocaleDateString("sv") : ago(+name);
+  to.value = "";
+  renderUsage();
+}
+
+function renderUsage() {
+  document.querySelectorAll("#usage [data-range]").forEach(b => b.classList.toggle("on", b.dataset.range === range));
+  document.querySelectorAll("#usage [data-metric]").forEach(b => b.classList.toggle("on", b.dataset.metric === metric));
+  const rows = usage.filter(inRange);
+  document.getElementById("quota").innerHTML = quotaBar();
+  document.getElementById("usage-charts").innerHTML = rows.length ? renderCharts(rows) : "No usage in this range.";
+}
+
+function renderArchive() {
+  if (document.getElementById("archive").style.display !== "block") return;
+  const q = document.getElementById("q").value.toLowerCase().trim();
+  const hits = archive.filter(j => !q || [j.key, j.title, j.repo, j.branch].some(v => (v || "").toLowerCase().includes(q)));
+  const results = document.getElementById("archive-results");
+  const html = hits.map(card).join("") || "No archived tickets.";
+  if (results.dataset.html !== html) { results.dataset.html = html; results.innerHTML = html; }
+}
+
+function showView(name) {
+  document.getElementById("board").style.display = name === "board" ? "" : "none";
+  document.getElementById("usage").style.display = name === "usage" ? "block" : "none";
+  document.getElementById("archive").style.display = name === "archive" ? "block" : "none";
+  document.getElementById("tab-archive").classList.toggle("on", name === "archive");
+  renderArchive();
+  document.getElementById("tab-board").classList.toggle("on", name === "board");
+  document.getElementById("tab-usage").classList.toggle("on", name === "usage");
+}
+
+document.querySelectorAll("#usage [data-range]").forEach(b => b.onclick = () => setRange(b.dataset.range));
+document.querySelectorAll("#usage [data-metric]").forEach(b => b.onclick = () => { metric = b.dataset.metric; renderUsage(); });
+document.querySelectorAll("#usage input").forEach(i => i.onchange = () => { range = null; renderUsage(); });
+
+load();
+setInterval(load, 3000);
+</script>
+</body>
+</html>
