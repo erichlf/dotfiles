@@ -1,0 +1,19 @@
+apt:
+  - git
+  - stow
+  - zsh
+functions:
+  - update_git_submodules
+  - set_default_shell
+  - sym_links
+apt:
+  - fzf
+  - gnupg
+  - make
+  - python3-pip
+  - neovim
+pip3:
+  - pygments
+functions:
+  - zsh_extras
+  - install_starship
