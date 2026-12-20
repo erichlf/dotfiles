@@ -15,21 +15,19 @@ Use this skill any time you are tasked with creating a pull request on GitHub. T
 
 ## Structure
 
-A good pull request tells the story of the change and is intended to add color and context that is not or cannot be conveyed in the source code.
+A good pull request tells the story of the change and adds context the diff does not show. Keep the whole description short enough to read in under a minute.
 
-It should aim to be concise and use paragraphs and prose where appropriate rather than bullet points to improve readability and tell the story. Bullet points can be used for lists when semantically appropriate.
+Use prose, not bullet-point walkthroughs. Use a short list only when it is the clearest form. Code examples or mermaid diagrams are fine when they replace longer prose.
 
-Code examples and diagrams (using mermaid) are preferred over prose to communicate your message.
+Use the following `##` section headers, in this order, with one short paragraph (a few sentences) under each. Add a second paragraph only when it is necessary.
 
-It should use the following `##` section headers, in this order, with a short paragraph or two under each:
-
- 1. `## Summary`: the problem the change solves and why. Reference issues, PRs or documents if relevant.
- 2. `## Change`: how the change solves the problem, how the reader can manually verify it (e.g. a code example or a command to run locally), and any documentation or README changes that cover it.
+ 1. `## Summary`: the problem the change solves and why. Reference issues, PRs, or documents if relevant.
+ 2. `## Change`: how the change solves the problem. Include a manual check only when it is not obvious. Mention documentation or README changes only when they are part of the work.
  3. `## Tests`: the testing strategy.
- 4. `## Blast Radius`: start with the risk in plain words as the first sentence, `Risk: low.`, `Risk: medium.` or `Risk: high.`, followed by a short reason. Then say what else could break or behave differently because of this change, such as other callers, features, platforms, data, deployments or users, and how a failure would show up. If the change is isolated, say so in one sentence and why.
- 5. `## Follow-ups`: any follow up code changes required.
+ 4. `## Blast Radius`: start with `Risk: low.`, `Risk: medium.`, or `Risk: high.` and a short reason. Then state what else could break or behave differently and how a failure would show up. If the change is isolated, say so in one sentence and why.
+ 5. `## Follow-ups`: any follow-up work still required.
 
-Summary, Change and Blast Radius are always present. Omit Tests and Follow-ups when not relevant. Do not add other headings.
+Summary, Change, and Blast Radius are always present. Omit Tests and Follow-ups when not relevant. Do not add other headings.
 
 If the work belongs to a ticket, say so in the first paragraph of the Summary and link to it. Use the ticket URL and phrasing supplied in the briefing. Without a briefing, take the Jira site from `site` in `~/.jira/config.json` (see the `jira` skill) and use `Implements [PROJ-123](https://<site>/browse/PROJ-123).` when the PR delivers the whole ticket, and `Part of [PROJ-123](...)` only when it delivers part of it. Name a parent ticket separately, e.g. `Implements [owner/repo#123](https://<host>/owner/repo/issues/123), part of [owner/repo#100](...).` Link every ticket key the description mentions, including follow-ups such as "a separate follow-up, [PROJ-130](...)". When a follow-up has no ticket yet, say so rather than leaving it vague. Find the ticket key in the branch name, the commit messages, or the task you were given. If there is no ticket, leave this out rather than inventing one.
 
@@ -112,24 +110,26 @@ Format the pull request using Github flavored markdown, do not use hard line bre
 
 ## Anti-Patterns to Avoid
 
-| Anti-Pattern                            | Problem                                                                                             | Fix                                                                                                           |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Including lists of code changes         | The description is always accompanied by a diff there is no need to include a list of file changes. | Remove the list and include any relevant filenames as part of the implementation overview.                    |
-| Extra headings                          | Makes the description overly verbose. It is intended to be short and concise.                       | Use only the headers listed in Structure. Fold anything else into those sections.                             |
-| Referencing agent conversation or files | The reviewer has no context about these conversations so they are irrelevant.                       | Ensure the context is covered in the pull request and the text is comprehensible on it's own.                 |
+| Anti-Pattern                            | Problem                                                             | Fix                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Including lists of code changes         | The diff already shows the file-by-file changes.                   | Remove the list and name only files that matter to the explanation.           |
+| Extra headings                          | Extra sections make the description longer and harder to scan.      | Use only the headers listed in Structure. Fold anything else into them.       |
+| Walking through the code                | Line-by-line narration repeats the diff and hides the key decision. | Describe the decision or behavior change, not each code edit.                 |
+| Referencing agent conversation or files | The reviewer has no context for them.                               | Make the description stand on its own.                                        |
 
 ## Verification
 
 After completing any pull request description:
 
-Review the content and ask "can this be shorter?". Then make it shorter. Do this twice. Use code blocks and diagrams where appropriate to simplify prose.
+Review the content and ask "can this be shorter?". Then make it shorter. Do this twice. Use code blocks and diagrams only when they replace prose.
 
-Finally, ensure the folowing requirements are met:
+Finally, ensure the following requirements are met:
 
  - [ ] The ticket, if there is one, is linked in the first paragraph of the Summary.
  - [ ] Code braces are used to wrap code e.g. `req.fetch()` or `MyClass`.
  - [ ] The only headings are `## Summary`, `## Change`, `## Tests`, `## Blast Radius` and `## Follow-ups`, in that order, with Summary, Change and Blast Radius present.
- - [ ] There are no lists of file changes in the document.
+ - [ ] Each section is one short paragraph unless a second is necessary.
+ - [ ] There are no lists of file changes and no code walkthrough.
  - [ ] There are no references to agent conversation or files in the document.
  - [ ] There are no references to files that are not part of the git history.
  - [ ] The Blast Radius section opens with `Risk: low.`, `Risk: medium.` or `Risk: high.`.
