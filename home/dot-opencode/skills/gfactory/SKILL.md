@@ -73,11 +73,11 @@ Create `config.json` with these defaults if it is missing:
   "ciContextPattern": {"default": "ci|build|test"},
   "ciTimeoutMinutes": 120,
   "models": {
-    "spec": ["github-copilot/claude-opus-5.5", "opencode/muse-ember-1.1-free", "omniroute/auto"],
-    "plan": ["github-copilot/claude-sonnet-5.5", "opencode/deepseek-v4.1-flash-free", "omniroute/auto"],
-    "implement": ["github-copilot/claude-sonnet-5.5", "opencode/deepseek-v4.1-flash-free", "omniroute/auto"],
-    "check": ["github-copilot/claude-haiku-5.5", "opencode/hy4-flash-free", "omniroute/auto"],
-    "review": ["github-copilot/claude-opus-5.5", "opencode/muse-ember-1.1-free", "omniroute/auto"]
+    "spec": ["github-copilot/claude-opus-5.5", "opencode/muse-ember-1.1-free"],
+    "plan": ["github-copilot/claude-sonnet-5.5", "opencode/deepseek-v4.1-flash-free"],
+    "implement": ["github-copilot/claude-sonnet-5.5", "opencode/deepseek-v4.1-flash-free"],
+    "check": ["github-copilot/claude-haiku-5.5", "opencode/hy4-flash-free"],
+    "review": ["github-copilot/claude-opus-5.5", "opencode/muse-ember-1.1-free"]
   }
 }
 ```
