@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark">
-<title>GitHub Factory</title>
+<title>Free Factory</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23e5a50a'/%3E%3Ccircle cx='4' cy='8' r='1.6' fill='%23121214'/%3E%3Ccircle cx='8' cy='8' r='1.6' fill='%23121214'/%3E%3Ccircle cx='12' cy='8' r='1.6' fill='%23121214'/%3E%3C/svg%3E">
 <style>
   body { font: 14px system-ui, sans-serif; margin: 0; background: #121214; color: #ddd; }
@@ -55,18 +55,14 @@
   .legend { font-size: 12px; line-height: 1.7; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
   .legend span { color: #777; margin-left: 6px; }
-  .quota { margin: 0 auto 20px; max-width: 600px; }
   #usage .charts { justify-content: center; }
-  .quota .track { height: 14px; background: #232328; border-radius: 7px; overflow: hidden; }
-  .quota .fill { height: 100%; border-radius: 7px; }
-  .quota .meta { margin-top: 4px; }
   #archive { padding: 0 20px 20px; display: none; max-width: 1400px; margin: 0 auto; }
   #archive input { background: #1c1c20; color: #ddd; border: 1px solid #2c2c32; border-radius: 4px; padding: 4px 8px; width: 320px; margin-bottom: 12px; }
   #archive .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; align-items: start; }
 </style>
 </head>
 <body>
-<header>GitHub Factory<a id="tab-board" class="on" onclick="showView('board')">Board</a><a id="tab-usage" onclick="showView('usage')">Usage</a><a id="tab-archive" onclick="showView('archive')">Archive</a></header>
+<header>Free Factory<a id="tab-board" class="on" onclick="showView('board')">Board</a><a id="tab-usage" onclick="showView('usage')">Usage</a><a id="tab-archive" onclick="showView('archive')">Archive</a></header>
 <div class="board" id="board"></div>
 <div id="usage">
   <div class="controls">
@@ -74,7 +70,6 @@
     <input type="date" id="from"> – <input type="date" id="to">
     <span style="margin-left: 16px"></span><button data-metric="cost" class="on">Cost</button><button data-metric="tokens">Tokens</button>
   </div>
-  <div id="quota"></div>
   <div id="usage-charts"></div>
 </div>
 <div id="archive">
@@ -92,7 +87,7 @@ const issueUrl = j => {
   const m = /^(.+?)\/([^/]+)#(\d+)$/.exec(j.key || "");
   return m && HOST ? `https://${HOST}/${m[1]}/${m[2]}/issues/${m[3]}` : "#";
 };
-let jobs = [], usage = [], durations = [], quota = null, openKey = null;
+let jobs = [], usage = [], durations = [], openKey = null;
 
 const CI_ICON = { passing: "✅", failing: "❌", running: "🟡", none: "⚪", unknown: "❔", skipped: "➖" };
 const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
@@ -139,7 +134,6 @@ async function load() {
     jobs = next;
     archive = [...hiddenJobs.values()].filter(j => keys.includes(jobPath(j))).reverse();
     usage = await fetch("usage.json", { cache: "no-store" }).then(r => r.ok ? r.json() : usage).catch(() => usage);
-    quota = await fetch("quota.json", { cache: "no-store" }).then(r => r.ok ? r.json() : quota).catch(() => quota);
     durations = await fetch("durations.json", { cache: "no-store" }).then(r => r.ok ? r.json() : durations).catch(() => durations);
     render();
     renderUsage();
@@ -295,25 +289,6 @@ function pie(title, items, f = fmt) {
   return `<div class="chart"><h4>${title}</h4><div class="body"><svg width="180" height="180">${paths}</svg><div class="legend">${legend}</div></div></div>`;
 }
 
-function quotaBar() {
-  if (!quota || quota.unlimited || !quota.entitlement) return "";
-  const pct = 100 * quota.used / quota.entitlement;
-  const byStage = {};
-  usage.forEach(r => { byStage[r.stage] = (byStage[r.stage] || 0) + r.cost; });
-  const total = Object.values(byStage).reduce((x, y) => x + y, 0) || 1;
-  const order = [...STAGES, "unknown", "other"], parts = Object.keys(byStage).filter(k => byStage[k] > 0)
-    .sort((x, y) => order.indexOf(x) - order.indexOf(y));
-  const whole = Math.max(quota.entitlement, quota.used), share = k => (quota.used / whole) * 100 * byStage[k] / total;
-  const unused = 100 - 100 * quota.used / whole;
-  const segs = parts.map(k => `<div title="${k}: ${share(k).toFixed(1)}% of credits" style="width:${share(k)}%;background:${STAGE_COLORS[k] || "#4a4a52"}"></div>`).join("")
-    + `<div title="unused: ${unused.toFixed(1)}%" style="width:${unused}%"></div>`;
-  const reset = quota.resetDate ? ` · resets ${new Date(quota.resetDate + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "";
-  const checked = quota.checkedAt ? ` · checked ${new Date(quota.checkedAt).toLocaleString()}` : "";
-  return `<div class="quota"><h4 style="margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#777;font-weight:400">Copilot premium credits this month</h4>
-    <div class="track"><div style="display:flex;width:100%;height:100%">${segs}</div></div>
-    <div class="meta">${quota.used.toLocaleString()} of ${quota.entitlement.toLocaleString()} used (${pct.toFixed(1)}%)${quota.overage ? ` · ${quota.overage.toLocaleString()} over` : ""}${reset}${checked}</div></div>`;
-}
-
 function stageSlices(rows) {
   const order = [...STAGES, "unknown"];
   const stages = slices(rows.filter(r => r.stage !== "other" && r.stage !== "unknown"), r => r.stage).sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
@@ -351,7 +326,6 @@ function renderUsage() {
   document.querySelectorAll("#usage [data-range]").forEach(b => b.classList.toggle("on", b.dataset.range === range));
   document.querySelectorAll("#usage [data-metric]").forEach(b => b.classList.toggle("on", b.dataset.metric === metric));
   const rows = usage.filter(inRange);
-  document.getElementById("quota").innerHTML = quotaBar();
   document.getElementById("usage-charts").innerHTML = rows.length ? renderCharts(rows) : "No usage in this range.";
 }
 

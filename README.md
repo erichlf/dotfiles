@@ -29,8 +29,8 @@ generic: to use this for your own setup, replace the files under `home/` and
   The `factory` skill is a human-in-the-loop pipeline that takes a Jira ticket
   through spec, plan, implement, check, review, and peer review, with a
   dashboard to track jobs. It keeps runtime state in `~/.factory/`.
-  The `gfactory` skill runs the same loop from GitHub issues with `/gfactory`,
-  waits on GitHub Actions, and keeps its runtime state in `~/.github-factory/`.
+  The `free-factory` skill runs the same loop from GitHub issues with `/free-factory`,
+  waits on GitHub Actions, and keeps its runtime state in `~/.free-factory/`.
 
 Optional extras in the repo root include `vimium.json` (browser keybinds),
 `resticprofile.toml` and `sanoid.conf` (backups/snapshots).

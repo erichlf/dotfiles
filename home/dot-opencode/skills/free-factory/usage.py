@@ -3,22 +3,21 @@
 
 usage.py
 
-Reads every ~/.github-factory/jobs/KEY/state.json and writes ~/.github-factory/usage.json
-plus jobs/SLUG/usage.json, and ~/.github-factory/quota.json from the GitHub Copilot API. Each row is one foreman session for one stage,
+Reads every ~/.free-factory/jobs/KEY/state.json and writes ~/.free-factory/usage.json
+plus jobs/SLUG/usage.json. Each row is one foreman session for one stage,
 with its subagent sessions rolled in. Jobs keep the `sessions` list the
 foreman records ([{id, stage, at}]); root sessions that no job recorded are
-matched to a job by the key in their title or a /gfactory command, and marked
+matched to a job by the key in their title or a /free-factory command, and marked
 estimated.
 """
 import json
 import re
 from collections import Counter
 import sqlite3
-import subprocess
 from datetime import datetime
 from pathlib import Path
 
-FACTORY = Path.home() / ".github-factory"
+FACTORY = Path.home() / ".free-factory"
 DB = Path.home() / ".local/share/opencode/opencode.db"
 FIELDS = ["input", "output", "reasoning", "cacheRead", "cacheWrite", "cost"]
 
@@ -152,7 +151,7 @@ def main():
     rows += [r for r in out.values() if r["cost"] or r["output"]]
     windows = {sid: 1 for sid in recorded}
 
-    # Estimated: root sessions no job recorded whose title or a /gfactory command names a job's key.
+    # Estimated: root sessions no job recorded whose title or a /free-factory command names a job's key.
     key_re = re.compile(r"\b(?:%s)\b" % "|".join(map(re.escape, states))) if states else None
     for sid, s in sessions.items():
         if s["parent"] or sid in windows or not key_re:
@@ -160,7 +159,7 @@ def main():
         text = s["title"] + "\n" + "\n".join(
             line for (d,) in
             db.execute("select data from session_message where session_id = ? and type = 'user' order by seq", (sid,))
-            for line in json.loads(d).get("text", "").splitlines() if "/gfactory" in line)
+            for line in json.loads(d).get("text", "").splitlines() if "/free-factory" in line)
         found = key_re.search(text)
         if not found:
             continue
@@ -234,20 +233,5 @@ def write_durations(states, db):
     write_json(FACTORY / "durations.json", out)
 
 
-def write_quota():
-    """Save the Copilot premium quota from the GitHub API; keep the old file if it fails."""
-    try:
-        out = subprocess.run(["gh", "api", "/copilot_internal/user"], capture_output=True, text=True, timeout=30)
-        data = json.loads(out.stdout)
-        q = data["quota_snapshots"]["premium_interactions"]
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
-        return
-    write_json(FACTORY / "quota.json", {
-        "used": q.get("credits_used", q["entitlement"] - q["remaining"]), "entitlement": q["entitlement"],
-        "unlimited": q.get("unlimited", False), "overage": q.get("overage_count", 0),
-        "resetDate": data.get("quota_reset_date"), "checkedAt": q.get("timestamp_utc")})
-
-
 if __name__ == "__main__":
     main()
-    write_quota()

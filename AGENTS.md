@@ -13,7 +13,7 @@ Personal dotfiles plus a manifest-driven installer. See `README.md` for the full
 ## Editing rules
 
 - Files under `~/.opencode`, `~/.zshrc`, `~/.config/nvim`, etc. are symlinks into this repo. Edit the repo path, and never replace a symlink with a regular file.
-- Runtime state is not in the repo: the factory skill keeps `~/.factory/` and the gfactory skill keeps `~/.github-factory/` (config, jobs, a copied `index.html`). Update those separately when a change needs it.
+- Runtime state is not in the repo: the factory skill keeps `~/.factory/` and the free-factory skill keeps `~/.free-factory/` (config, jobs, a copied `index.html`). Update those separately when a change needs it.
 - Keep scripts in bash that works on Ubuntu, Arch, WSL, and Termux. Use the `INFO` and `ERROR` helpers from `utils.sh` for output.
 - When changing a skill, keep its `SKILL.md` in the existing prose style: short imperative sentences, one paragraph per stage or step.
 

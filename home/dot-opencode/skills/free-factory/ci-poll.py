@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Poll GitHub for a factory job's Actions result and write ~/.github-factory/jobs/SLUG/ci.json.
+"""Poll GitHub for a factory job's Actions result and write ~/.free-factory/jobs/SLUG/ci.json.
 
 Usage: ci-poll.py KEY [--once]
   --once  fetch a single time, write ci.json, print the state, and exit.
@@ -7,7 +7,7 @@ Usage: ci-poll.py KEY [--once]
 import json, os, re, signal, subprocess, sys, time
 from datetime import datetime, timezone
 
-FACTORY = os.path.expanduser("~/.github-factory")
+FACTORY = os.path.expanduser("~/.free-factory")
 INTERVAL = 60
 FINAL = {"passing", "failing", "skipped"}
 
