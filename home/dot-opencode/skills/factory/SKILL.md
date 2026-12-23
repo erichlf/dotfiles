@@ -213,7 +213,7 @@ If the first round of a pass is not clean, go back to implement (check runs agai
 
 ## Diff
 
-`/factory diff KEY` only reads; it never changes `state.json`, the stage, or `sessions`. If `meld` is not installed, say so and stop. In the job's `repo`, pick the range: if `mergeSha` is set, use `mergeSha^1 mergeSha`; otherwise, if the branch exists, use `<base>...KEY-slug` (use `origin/<base>` if there is no local `<base>`); otherwise stop and say there is nothing to diff. Run `git difftool --dir-diff --no-prompt --tool=meld <range>` in the background so the session is not blocked.
+`/factory diff KEY` only reads; it never changes `state.json`, the stage, or `sessions`. In the job's `repo`, pick the range: if `mergeSha` is set, use `mergeSha^1 mergeSha`; otherwise, if the branch exists, use `<base>...KEY-slug` (use `origin/<base>` if there is no local `<base>`); otherwise stop and say there is nothing to diff. Load `diff` and pass it that range.
 
 ## needs-human
 

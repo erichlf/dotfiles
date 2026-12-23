@@ -207,7 +207,7 @@ If the first round of a pass is not clean, go back to implement (check runs agai
 4. **Finish.** If the repo can build on Windows, run the `windows-build` clean step with ID `SLUG` and the job's branch. Remove the worktree and the local branch, then set status to `done`. Docker runs in the worktree (builds, tests, generators) can leave root-owned files that `git worktree remove` and `rm` cannot delete. Never ask the user how to remove them and never leave the directory behind: delete it from a throwaway container, `docker run --rm -v "<repo>/.worktrees:/w" rockylinux:9 rm -rf /w/SLUG`, then run `git worktree prune`. The same applies to `/free-factory clean KEY`.
 5. **Unblock.** Once the job is `done`, run `/free-factory unblock` without a KEY, so jobs that were waiting on this issue are released. It never overrides blockers.
 
-**Diff.** `/free-factory diff KEY` only reads; it never changes `state.json`, the stage, or `sessions`. If `meld` is not installed, say so and stop. In the job's `repo`, pick the range: if `mergeSha` is set, use `mergeSha^1 mergeSha`; otherwise, if the branch exists, use `<base>...SLUG` (use `origin/<base>` if there is no local `<base>`); otherwise stop and say there is nothing to diff. Run `git difftool --dir-diff --no-prompt --tool=meld <range>` in the background so the session is not blocked.
+**Diff.** `/free-factory diff KEY` only reads; it never changes `state.json`, the stage, or `sessions`. In the job's `repo`, pick the range: if `mergeSha` is set, use `mergeSha^1 mergeSha`; otherwise, if the branch exists, use `<base>...SLUG` (use `origin/<base>` if there is no local `<base>`); otherwise stop and say there is nothing to diff. Load `diff` and pass it that range.
 
 ## needs-human
 
