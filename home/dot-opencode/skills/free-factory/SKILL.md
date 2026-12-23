@@ -122,7 +122,7 @@ At the end of every stage, and after `clean`, run `python3 <this skill's directo
 
 ## Models
 
-The foreman uses the session's model. Select it with `/models` before starting the factory, or accept the session default.
+The foreman runs on the model currently selected in the session. It needs no fixed model; stage subagents use their assigned models.
 
 A stage's model is the job's `models[stage]` override if set, otherwise `resolvedModels[stage]` chosen from `config.json`. `review` applies to all three reviewers.
 

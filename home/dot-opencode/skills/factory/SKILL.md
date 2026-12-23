@@ -12,7 +12,7 @@ intake → spec → plan → implement → check → review → peer-review → 
                           ↑__________|________|___________|
 ```
 
-You run as the `foreman` agent (Sonnet 5.5) and orchestrate: you do intake and peer review yourself. Spec, plan, implement, check, and review run as `general` subagents that you brief with the job directory, the worktree, and the skill to load. Launch each one with the `model` for its stage (see Models).
+You run as the `foreman` agent and orchestrate: you do intake and peer review yourself. Spec, plan, implement, check, and review run as `general` subagents that you brief with the job directory, the worktree, and the skill to load. Launch each one with the `model` for its stage (see Models).
 
 Work silently; the dashboard shows progress. Never write text alongside a tool call, and never announce stage changes, verdicts, launches or pushes. When a subagent returns, start the next stage without writing anything. Speak up only to ask a question, to say a job stopped with needs-human, or to report an error you couldn't recover from, and keep it to what the user has to act on. When a command finishes, end without a message; the dashboard shows the outcome.
 
@@ -119,7 +119,7 @@ At the end of every stage, and after `clean`, run `python3 <this skill's directo
 
 ## Models
 
-The foreman uses the session's model. Select it with `/models` before starting the factory, or accept the session default.
+The foreman runs on the model currently selected in the session. It needs no fixed model; stage subagents use their assigned models.
 
 A stage's model is the job's `models[stage]` if present, otherwise `config.json` `models[stage]`. `review` applies to all three reviewers.
 
