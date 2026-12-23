@@ -1,0 +1,14 @@
+id = "dotfiles.yazi"
+name = "Yazi"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Open yazi in a floating popup."
+platforms = ["linux", "macos"]
+
+[[panes]]
+id = "yazi"
+title = "Yazi"
+placement = "popup"
+width = "90%"
+height = "90%"
+command = ["yazi"]

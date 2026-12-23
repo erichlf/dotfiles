@@ -9,3 +9,5 @@ config/herdr/*
 !config/herdr/config.toml
 !config/herdr/lazygit/
 !config/herdr/lazygit/**
+!config/herdr/yazi/
+!config/herdr/yazi/**

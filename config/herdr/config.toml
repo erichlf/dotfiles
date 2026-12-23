@@ -48,5 +48,13 @@ description = "open lazygit"
 width = "90%"
 height = "90%"
 
+[[keys.command]]
+key = "prefix+alt+y"
+type = "popup"
+command = "yazi"
+description = "open yazi"
+width = "90%"
+height = "90%"
+
 [ui.toast]
 delivery = "herdr"
