@@ -7,3 +7,5 @@ config/*/lazy-lock.json
 # herdr: only track the config file, not session/runtime state
 config/herdr/*
 !config/herdr/config.toml
+!config/herdr/lazygit/
+!config/herdr/lazygit/**

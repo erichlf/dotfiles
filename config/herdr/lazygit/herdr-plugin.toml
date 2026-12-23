@@ -1,0 +1,14 @@
+id = "dotfiles.lazygit"
+name = "Lazygit"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Open lazygit in a floating popup."
+platforms = ["linux", "macos"]
+
+[[panes]]
+id = "lazygit"
+title = "Lazygit"
+placement = "popup"
+width = "90%"
+height = "90%"
+command = ["lazygit"]

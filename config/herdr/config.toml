@@ -40,5 +40,13 @@ close_pane = ["prefix+x", "ctrl+shift+x"]
 # copy mode
 copy_mode = "prefix+["
 
+[[keys.command]]
+key = "prefix+alt+g"
+type = "popup"
+command = "lazygit"
+description = "open lazygit"
+width = "90%"
+height = "90%"
+
 [ui.toast]
 delivery = "herdr"
