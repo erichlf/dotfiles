@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Human-in-the-loop software factory. Runs a Jira ticket through intake, spec, plan, implement, check, internal review, and peer review. Use for /factory commands (run, resume, respec, next, dashboard, clean, diff).
+description: Human-in-the-loop software factory. Runs a Jira ticket through intake, spec, plan, implement, check, internal review, and peer review. Use for /factory commands (run, resume, respec, next, dashboard, archive, diff).
 ---
 
 # Skill: factory
@@ -32,10 +32,10 @@ All work happens on the job branch `KEY-slug`, never on `<base>`. Every push nam
 | `/factory rework KEY ["notes"]` | Peer review has comments: address them and update the PR |
 | `/factory done KEY` | Peer review is complete: merge the PR, move the ticket on, and finish the job |
 | `/factory dashboard` | Start the dashboard and print its URL |
-| `/factory clean [KEY]` | Remove the worktrees and branches of a finished job, including the Windows ones (see Done step 5), and hide it from the dashboard. Its data stays. Without KEY, do this for every job with `status: done` that is not already hidden; never ask for a KEY |
+| `/factory archive [KEY]` | Hide a finished job from the dashboard and remove its worktree and local branch if the worktree still exists (including the Windows ones, see Done step 5). Its data stays. Without KEY, do this for every job with `status: done` that is not already hidden; never ask for a KEY |
 | `/factory diff KEY` | Open the job's changes in meld (see Diff) |
 
-Every command starts the dashboard first if it is not already running. Every command that takes a KEY (`clean` without one excepted) then runs **PR sync** for that job only (see below); commands without a KEY sync nothing.
+Every command starts the dashboard first if it is not already running. Every command that takes a KEY (`archive` without one excepted) then runs **PR sync** for that job only (see below); commands without a KEY sync nothing.
 
 ## Files
 
@@ -107,15 +107,15 @@ Create `config.json` with these defaults if it is missing:
 
 A repo can build on Windows if it has an entry in the `windows-build` skill's config (`~/.windows-build/config.json`).
 
-`clean` sets `"hidden": true` in `state.json`, and the dashboard moves hidden jobs off the board into its Archive tab, where they can be searched by key, title, or repo and opened like any other card. Nothing else is deleted: the job stays in `jobs.json`, and its files and usage rows are kept. Delete the `hidden` field to show the job again.
+`archive` removes the job's worktree and local branch if the worktree still exists (see Done step 5), then sets `"hidden": true` in `state.json`. The dashboard moves hidden jobs off the board into its Archive tab, where they can be searched by key, title, or repo and opened like any other card. Nothing else is deleted: the job stays in `jobs.json`, and its files and usage rows are kept. Delete the `hidden` field to show the job again.
 
 Each review chip also records its `model`. `status` is one of `active`, `queued`, `needs-human`, `in-peer-review`, or `done`. Write `state.json` every time the stage, status, or a verdict changes. The dashboard only shows what has been written. Each stage starts by setting `stage` to its own name and writing `state.json`, before doing any work.
 
 ## Usage
 
-Every time you set `stage`, and whenever a command (`resume`, `rework`, `done`, `clean`) starts work on a job, append `{"id": $OPENCODE_SESSION_ID, "stage": <stage>, "at": <now, UTC>}` to the job's `sessions`. Never edit or remove entries. The one exception is a missing entry found later: insert it at the time the stage really changed, mark it `"backfilled": true`, and keep the list sorted by `at`. A rework push, a needs-human stop that moves the job to another stage, and a resume all count as setting `stage`, so each gets an entry. Your usage from `at` until your next entry, in this job or any other, counts toward that stage, along with the subagents you launch in that time.
+Every time you set `stage`, and whenever a command (`resume`, `rework`, `done`, `archive`) starts work on a job, append `{"id": $OPENCODE_SESSION_ID, "stage": <stage>, "at": <now, UTC>}` to the job's `sessions`. Never edit or remove entries. The one exception is a missing entry found later: insert it at the time the stage really changed, mark it `"backfilled": true`, and keep the list sorted by `at`. A rework push, a needs-human stop that moves the job to another stage, and a resume all count as setting `stage`, so each gets an entry. Your usage from `at` until your next entry, in this job or any other, counts toward that stage, along with the subagents you launch in that time.
 
-At the end of every stage, and after `clean`, run `python3 <this skill's directory>/usage.py`. It reads token counts and cost from the OpenCode database and writes `usage.json` for each job and for all jobs. It also saves the Copilot premium-credit quota (`gh api /copilot_internal/user`) to `quota.json`, which the Usage page shows as a bar. Sessions from before `sessions` was recorded are matched to a job by the key in their title or a `/factory` command, marked estimated, and given stage `unknown`. Rows for jobs whose directory is gone are kept. It also writes `durations.json`: each finished stage visit per job, measured from one `sessions` entry to the next entry with a different stage, leaving out done and the visit still in progress. Jobs with no `sessions` get estimated visits from the foreman's tool calls that set `stage` in their `state.json`, marked estimated. The dashboard shows each job's usage and time by stage in its panel, and all jobs on the Usage page with the average time per stage.
+At the end of every stage, and after `archive`, run `python3 <this skill's directory>/usage.py`. It reads token counts and cost from the OpenCode database and writes `usage.json` for each job and for all jobs. It also saves the Copilot premium-credit quota (`gh api /copilot_internal/user`) to `quota.json`, which the Usage page shows as a bar. Sessions from before `sessions` was recorded are matched to a job by the key in their title or a `/factory` command, marked estimated, and given stage `unknown`. Rows for jobs whose directory is gone are kept. It also writes `durations.json`: each finished stage visit per job, measured from one `sessions` entry to the next entry with a different stage, leaving out done and the visit still in progress. Jobs with no `sessions` get estimated visits from the foreman's tool calls that set `stage` in their `state.json`, marked estimated. The dashboard shows each job's usage and time by stage in its panel, and all jobs on the Usage page with the average time per stage.
 
 ## Models
 
@@ -208,7 +208,7 @@ If the first round of a pass is not clean, go back to implement (check runs agai
 2. **Merge.** Skip if `mergedAt` is set. Read `gh pr view <pr> --json reviewDecision,mergeable,mergeStateStatus`. If `reviewDecision` is not `APPROVED`, stop with needs-human and set `reason` to "PR not approved (<reviewDecision>)". If `mergeable` is `CONFLICTING` or `mergeStateStatus` is `BEHIND` or `DIRTY`, run **Auto rework** and stop here. If the status is still being computed (`UNKNOWN`), wait 10 seconds and read again, up to 3 times, then stop with needs-human. Otherwise run `gh pr merge <pr> --<mergeMethod> --delete-branch`. If it fails, stop with needs-human with the `gh` error as `reason`. Run PR sync to record `mergedAt` and `mergeSha`.
 3. **Jira.** Look up the target status as `status.done[PROJECT/issuetype]`, falling back to `status.done[issuetype]`. If the type is missing, ask the user and save the answer to `config.json`; if they leave without answering, stop with needs-human. Move the ticket with the `jira` skill's status-path rules, along `status.start` → `status.review` → target. Use the stored reviewer `jiraAccountId`s for the reviewer field, and `spec.md` and the diff for Security Related, QA instructions, and release notes. If the user leaves without approving QA instructions or release notes, or the jira skill says to stop, stop with needs-human and set `reason` to "merged, Jira transition failed: <detail>".
 4. **Comment.** Post the Jira comment "Merged <PR> as <short mergeSha> into <base>." Skip it if an identical factory comment already exists.
-5. **Finish.** If the repo can build on Windows, run the `windows-build` clean step with ID `KEY` and the job's branch. Remove the worktree and the local branch. Update the repo's local `<base>` branch to `origin/<base>`: run `git -C <repo> fetch origin <base>`, then `git -C <repo> merge --ff-only origin/<base>` if `<base>` is checked out or `git -C <repo> fetch origin <base>:<base>` otherwise. If the fetch or fast-forward fails, stop with needs-human and set `reason` to "merged, base branch update failed: <detail>". Then set status to `done`. Docker runs in the worktree (builds, tests, generators) can leave root-owned files that `git worktree remove` and `rm` cannot delete. Never ask the user how to remove them and never leave the directory behind: delete it from a throwaway container, `docker run --rm -v "<repo>/.worktrees:/w" rockylinux:9 rm -rf /w/KEY`, then run `git worktree prune`. The same applies to `/factory clean KEY`.
+5. **Finish.** If the repo can build on Windows, run the `windows-build` clean step with ID `KEY` and the job's branch. Remove the worktree and the local branch. Update the repo's local `<base>` branch to `origin/<base>`: run `git -C <repo> fetch origin <base>`, then `git -C <repo> merge --ff-only origin/<base>` if `<base>` is checked out or `git -C <repo> fetch origin <base>:<base>` otherwise. If the fetch or fast-forward fails, stop with needs-human and set `reason` to "merged, base branch update failed: <detail>". Then set status to `done`. Docker runs in the worktree (builds, tests, generators) can leave root-owned files that `git worktree remove` and `rm` cannot delete. Never ask the user how to remove them and never leave the directory behind: delete it from a throwaway container, `docker run --rm -v "<repo>/.worktrees:/w" rockylinux:9 rm -rf /w/KEY`, then run `git worktree prune`.
 6. **Unblock.** Once the job is `done`, run `/factory unblock` without a KEY, so jobs that were waiting on this ticket are released. It never overrides blockers.
 7. **Next.** Once the job is `done`, run `/factory next` to start the next queued job.
 
@@ -233,6 +233,6 @@ Set `status: needs-human` and use the one-line `reason` from **Why**.
 - a peer-review gate continues with peer review (asking for reviewers, then posting the PR)
 - an unanswered rework asks the open ask-human items again, then continues the rework
 - a Jenkins, approval, merge, or Jira stop at done runs done again
-- a "PR closed without merge" stop: the user reopens the PR first, or abandons the job with `/factory clean KEY`
+- a "PR closed without merge" stop: the user reopens the PR first, or abandons the job with `/factory archive KEY`
 
 `respec` runs a new spec subagent that grills again starting from the existing `spec.md`, clears the plan and reviews, then continues from plan.
