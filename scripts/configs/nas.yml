@@ -33,6 +33,7 @@ pac:
   - python3-virtualenv
   - restic
   - ripgrep
+  - smartmontools
   - tmux
   - wget
   - xclip

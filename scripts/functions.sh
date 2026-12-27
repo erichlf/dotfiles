@@ -220,9 +220,15 @@ function install_yay() {
 
 function nas_extras() {
   WARNING "Remember to create ntfy config at /root/.config/ntfy/ntfy.yml"
+  WARNING "Remember to create Pushbullet token at /etc/pushbullet.token (mode 600, root-owned)"
 
   sudo systemctl enable --now sshd
   sudo systemctl enable --now cockpit.socket
+
+  # SMART monitoring
+  sudo install -Dm0644 "$DOTFILES_DIR/smartd.conf" /etc/smartd.conf
+  sudo install -Dm0755 "$DOTFILES_DIR/smartd-pushbullet.sh" /usr/local/sbin/smartd-pushbullet.sh
+  sudo systemctl enable --now smartd
 
   # zfs mainenance
   sudo cp "$DOTFILES_DIR/sanoid.conf" /etc/sanoid/
