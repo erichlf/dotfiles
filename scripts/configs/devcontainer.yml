@@ -10,6 +10,7 @@ functions:
 apt-get:
   - fd-find
   - fuse
+  - fzf
   - gnupg
   - golang
   - llvm
@@ -29,7 +30,6 @@ functions:
   - install_rust
   - install_rvm
 pacstall:
-  - fzf-bin
   - neovim-app
   - nodejs-deb
 pip3:

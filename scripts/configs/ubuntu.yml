@@ -15,6 +15,7 @@ apt-get:
   - curl
   - cmake
   - fd-find
+  - fzf
   - gnome-tweaks
   - gcc
   - gnupg
@@ -46,7 +47,6 @@ functions:
   - install_docker
   - install_vivaldi
 pacstall:
-  - fzf-bin
   - lazydocker-bin
   - neovim
   - obsidian-deb
